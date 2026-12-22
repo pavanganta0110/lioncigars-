@@ -1,7 +1,10 @@
 import { LionMark } from "@/components/LionMark";
 import Link from "next/link";
+import Image from "next/image";
 import { getBrands } from "@/lib/catalog";
 import { LEGAL_PAGES } from "@/lib/legal";
+
+const CARDS = [["visa", "Visa"], ["mastercard", "Mastercard"], ["amex", "American Express"], ["discover", "Discover"]];
 
 export default async function SiteLayout({ children }: { children: React.ReactNode }) {
   const brands = await getBrands();
@@ -29,6 +32,9 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
               {Object.entries(LEGAL_PAGES).map(([slug, p]) => <Link key={slug} href={`/legal/${slug}`}>{p.title}</Link>)}
             </nav>
           </div>
+          <ul className="footer-cards" aria-label="Cards we accept">
+            {CARDS.map(([file, name]) => <li key={file}><Image src={`/images/cards/${file}.svg`} alt={name} width={50} height={32} /></li>)}
+          </ul>
           <p className="fine footer-warning">WARNING: Cigars Are Not A Safe Alternative To Cigarettes.</p>
           <p className="fine footer-warning">WARNING: These products contain nicotine. Nicotine is an addictive chemical.</p>
           <p className="fine">Tobacco products are for adults 21+ only. Shipments require an adult signature. We do not ship to restricted jurisdictions.</p>
