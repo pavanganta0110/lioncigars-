@@ -38,6 +38,7 @@ test("browse: home, shop (no filter bar), brands, product", async ({ page }) => 
   await expect(page.getByText(/results/)).toHaveCount(0);
   await expect(page.getByRole("link", { name: /The Plug/ }).first()).toBeVisible();
   await expect(page.getByText("WARNING: Cigars Are Not A Safe Alternative To Cigarettes.")).toBeVisible();
+  await expect(page.getByText("WARNING: These products contain nicotine. Nicotine is an addictive chemical.")).toBeVisible();
   await page.goto("/brands/sugarhill");
   await expect(page.getByRole("heading", { level: 1, name: "Sugarhill" })).toBeVisible();
   await expect(page.getByText("WARNING: Cigars Are Not A Safe Alternative To Cigarettes.")).toBeVisible();
