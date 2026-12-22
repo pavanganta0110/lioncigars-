@@ -30,6 +30,7 @@ export default async function SiteLayout({ children }: { children: React.ReactNo
             </nav>
           </div>
           <p className="fine footer-warning">WARNING: Cigars Are Not A Safe Alternative To Cigarettes.</p>
+          <p className="fine footer-warning">WARNING: These products contain nicotine. Nicotine is an addictive chemical.</p>
           <p className="fine">Tobacco products are for adults 21+ only. Shipments require an adult signature. We do not ship to restricted jurisdictions.</p>
           <p className="fine"><Link href="/admin/login">Admin login</Link></p>
         </footer>
