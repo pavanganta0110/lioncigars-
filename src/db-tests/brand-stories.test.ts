@@ -208,4 +208,10 @@ describe("Ruff Ryders / Chi State of Mind / Queens Court", () => {
     expect(rows).toHaveLength(3);
     for (const r of rows) expect(r).toMatchObject({ price_cents: 13499, box_quantity: 10, active: true });
   });
+  it("Rapper's Delight shows the new box and cigar photos first, safely run twice", async () => {
+    const sql = readFileSync("supabase/migrations/20261222000048_rappers_delight_new_photos_first.sql", "utf8");
+    await db.exec(sql); await db.exec(sql);
+    const rows = (await db.query<{ path: string }>("select i.path from product_images i join products p on p.id = i.product_id where p.sku = 'SUGARHILL-RD-10' order by i.position")).rows;
+    expect(rows.slice(0, 2).map((r) => r.path)).toEqual(["/images/sugarhill-rappers-delight-box.jpg", "/images/sugarhill-rappers-delight-cigar.jpg"]);
+  });
 });
