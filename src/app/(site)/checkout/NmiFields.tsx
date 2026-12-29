@@ -33,6 +33,7 @@ export function nmiTokenize(): Promise<string> {
   });
 }
 
+const SCRIPT_ID = "nmi-collect";
 const box = { display: "block", minHeight: 44 } as const;
 
 /** Collect.js draws each card input as a frame served by NMI inside these boxes. */
@@ -44,7 +45,7 @@ export function NmiFields({ tokenizer }: { tokenizer: { scriptUrl: string; token
       const collect = (window as unknown as { CollectJS?: Collect }).CollectJS;
       if (!live) return;
       if (!collect) { setFailed(true); return; }
-      const input = { color: "#111", background: "#fff", "font-size": "16px", height: "44px", padding: "0 10px", border: "1px solid #999", "border-radius": "4px" };
+      const input = { color: "#111111", "background-color": "#ffffff", "font-size": "16px", height: "44px", padding: "0 10px", border: "1px solid #999999", "border-radius": "4px" };
       collect.configure({
         variant: "inline",
         paymentSelector: "#nmi-unused",   // our own form submit starts the request
@@ -63,13 +64,13 @@ export function NmiFields({ tokenizer }: { tokenizer: { scriptUrl: string; token
     };
     ready = false;
     valid = {};
-    const existing = document.querySelector<HTMLScriptElement>("script[data-nmi]");
+    const existing = document.querySelector<HTMLScriptElement>(`#${SCRIPT_ID}`);
     if (existing && (window as unknown as { CollectJS?: Collect }).CollectJS) configure();
     else {
       existing?.remove();
       const s = document.createElement("script");
       s.src = tokenizer.scriptUrl;
-      s.dataset.nmi = "true";
+      s.id = SCRIPT_ID;   // never a data- marker: Collect.js reads every data- attribute as a setting and throws on unknown ones
       s.setAttribute("data-tokenization-key", tokenizer.tokenizationKey);
       s.setAttribute("data-variant", "inline");
       s.onload = configure;
