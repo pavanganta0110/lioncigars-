@@ -19,7 +19,7 @@ npm test && npm run test:e2e
 
 ## Warnings
 - The 21+ gate is a notice, not identity verification. Checkout self-attestation (phase 2) carries regulatory and underwriting risk; confirm with the processor before launch.
-- Legal pages are placeholders marked "Legal review required".
+- Legal page text was confirmed as approved by the owner (2026-12-29).
 - Prices and Sugarhill story copy are drafts pending owner approval. Unknown cigar specs are intentionally blank.
 - Nothing here is approved for production. Providers go live only if `APP_ENV=production` AND the matching `*_PRODUCTION_APPROVED=true`; payments additionally need the processor's written approval for tobacco.
 - Payments are exercised only against the mock and (once connected) Intuit's sandbox. The QuickBooks provider has not yet been run against Intuit's sandbox.

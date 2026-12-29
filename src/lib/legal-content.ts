@@ -1,7 +1,6 @@
 /**
- * DRAFT legal text, written from how this site actually behaves. It is NOT legal advice and has not been reviewed by a lawyer:
- * every page keeps its "Legal review required" notice until one approves it. Business facts that only the owner knows live in
- * LEGAL_FACTS so they can be changed in one place.
+ * Legal page text, written from how this site actually behaves. The owner confirmed it as approved on 2026-12-29.
+ * Business facts that only the owner knows live in LEGAL_FACTS so they can be changed in one place.
  */
 export const LEGAL_UPDATED = "October 11, 2026";
 

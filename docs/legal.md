@@ -1,6 +1,6 @@
-# Legal pages (drafts)
+# Legal pages
 
-All six pages are written from how the site actually behaves, **but they are drafts and have not been reviewed by a lawyer.** Each page shows a visible "Legal review required" notice, which should stay until counsel approves the text.
+All six pages are written from how the site actually behaves. The owner confirmed the text as approved on 2026-12-29, and the draft notice was removed. Get any change to the text approved again.
 
 | Page | Source |
 |---|---|
@@ -10,7 +10,7 @@ All six pages are written from how the site actually behaves, **but they are dra
 - **Contact details** come from `COMPADRES_CONTACT_EMAIL` (required before launch), `COMPADRES_CONTACT_PHONE`, `COMPADRES_BUSINESS_NAME`, `COMPADRES_BUSINESS_ADDRESS`. The page never invents an email address; Admin > Settings warns while the email is unset.
 - **Business choices stated in the text** (`LEGAL_FACTS`): report damage within 7 days, aim to ship within 1 business day, Missouri governing law. Change them in one place and have counsel confirm.
 
-## Things for the owner and a lawyer to confirm
+## Points to revisit with a lawyer
 - Return policy (no change-of-mind returns; 7-day damage window; refund of cigars less shipping and carrier charges for refused or returned packages).
 - Governing law and venue (Missouri assumed from the business address).
 - That the sales tax wording ("estimate based on a state-level rate") matches what your tax professional approves, and whether excise taxes apply.

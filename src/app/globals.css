@@ -103,7 +103,6 @@ h1 { font-size: clamp(2.4rem, 6vw, 4.2rem); }
 .form-error { color: #ffb4a0; margin: 0; }
 
 .prose-page { max-width: 760px; margin: 0 auto; padding: 64px var(--gutter); }
-.legal-flag { border-left: 4px solid var(--copper); background: var(--coal); padding: 14px 18px; }
 
 .cart-lines { list-style: none; padding: 0; margin: 0 0 24px; }
 .cart-line { display: grid; grid-template-columns: 96px 1fr auto auto; gap: 20px; align-items: center; padding: 18px 0; border-bottom: 1px solid var(--espresso); }
