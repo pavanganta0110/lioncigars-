@@ -33,6 +33,7 @@ async function buy(page: Page, email: string, optIn: boolean): Promise<string> {
   await page.getByRole("link", { name: "Proceed to checkout" }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Full name").fill("Mail Buyer");
+  await page.getByLabel("Phone (for delivery)").fill("816-555-0101");
   await page.getByLabel("Address", { exact: true }).fill("1111 E 73rd St");
   await page.getByLabel("City").fill("Kansas City");
   await page.getByLabel("State").selectOption("MO");
@@ -79,6 +80,7 @@ test("a failed payment sends no confirmation", async ({ page }) => {
   await page.getByRole("link", { name: "Proceed to checkout" }).click();
   await page.getByLabel("Email", { exact: true }).fill(email);
   await page.getByLabel("Full name").fill("Mail Buyer");
+  await page.getByLabel("Phone (for delivery)").fill("816-555-0101");
   await page.getByLabel("Address", { exact: true }).fill("1111 E 73rd St");
   await page.getByLabel("City").fill("Kansas City");
   await page.getByLabel("State").selectOption("MO");

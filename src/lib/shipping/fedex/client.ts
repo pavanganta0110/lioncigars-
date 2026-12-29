@@ -1,8 +1,9 @@
 import { isConfigured, type FedExConfig } from "./config";
 import { normalizeRates, type FedExRate } from "./rates";
+import { errorCode, parseShipResponse, shipBody, type Label, type LabelRequest } from "./ship";
 import { parseTrackingResponse, type TrackingStatus } from "./tracking";
 
-export type Transport = (url: string, init: { method: "POST"; headers: Record<string, string>; body: string }) => Promise<{ status: number; text: string }>;
+export type Transport = (url: string, init: { method: "POST" | "PUT"; headers: Record<string, string>; body: string }) => Promise<{ status: number; text: string }>;
 
 export type RateRequest = { country: string; state: string; postalCode: string; weight: number; weightUnit: "LB" | "KG" };
 
@@ -33,6 +34,21 @@ export class FedExClient {
     });
     if (res.status !== 200) throw fail("FedEx tracking is unavailable.");
     try { return parseTrackingResponse(this.decode(res.text, "FedEx tracking is unavailable.")); } catch { throw fail("FedEx tracking is unavailable."); }
+  }
+
+  async createShipment(r: LabelRequest): Promise<Label> {
+    if (!isConfigured(this.cfg)) throw fail("FedEx is not configured.");
+    const res = await this.transport(`${this.cfg.apiBaseUrl}/ship/v1/shipments`, { method: "POST", headers: await this.headers("rate"), body: JSON.stringify(shipBody(this.cfg.accountNumber, r)) });
+    if (res.status !== 200) { const c = errorCode(res.text); throw fail(`FedEx refused the label (${c ?? `HTTP ${res.status}`}).`); }
+    const label = parseShipResponse(this.decode(res.text, "FedEx returned no label."));
+    if (!label) throw fail("FedEx returned no label.");
+    return label;
+  }
+
+  async cancelShipment(trackingNumber: string): Promise<void> {
+    if (!isConfigured(this.cfg) || !/^[A-Za-z0-9]{6,34}$/.test(trackingNumber)) throw fail("FedEx did not cancel the label.");
+    const res = await this.transport(`${this.cfg.apiBaseUrl}/ship/v1/shipments/cancel`, { method: "PUT", headers: await this.headers("rate"), body: JSON.stringify({ accountNumber: { value: this.cfg.accountNumber }, trackingNumber }) });
+    if (res.status !== 200) { const c = errorCode(res.text); throw fail(`FedEx did not cancel the label (${c ?? `HTTP ${res.status}`}).`); }
   }
 
   private async headers(kind: "rate" | "track") {
@@ -80,6 +96,6 @@ export class FedExClient {
 
 /** Real network transport with a hard timeout. */
 export const fetchTransport: Transport = async (url, init) => {
-  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(10_000), cache: "no-store" });
+  const res = await fetch(url, { ...init, signal: AbortSignal.timeout(url.includes("/ship/") ? 30_000 : 10_000), cache: "no-store" });
   return { status: res.status, text: await res.text() };
 };

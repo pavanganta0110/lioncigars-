@@ -33,6 +33,7 @@ export function CheckoutForm({ error, tokenizer, subtotalCents, taxRates }: { er
       {error && <p className="notice notice-error wide" role="alert">{error}</p>}
       <label className="wide">Email<input name="email" type="email" autoComplete="email" required /></label>
       <label className="wide">Full name<input name="fullName" autoComplete="name" required /></label>
+      <label className="wide">Phone (for delivery)<input name="phone" type="tel" autoComplete="tel" required /></label>
       <label className="wide">Address<input name="line1" autoComplete="address-line1" required /></label>
       <label className="wide">Apartment, suite (optional)<input name="line2" autoComplete="address-line2" /></label>
       <label>City<input name="city" autoComplete="address-level2" required /></label>

@@ -17,3 +17,6 @@ Dashboard and Analytics show sales today / 7 / 30 days, average order, a daily c
 
 ## Brands
 Admin > Brands adds and edits brands (name, tagline, description, story, accent color, banner and logo images). New brands are **drafts**; an unpublished brand hides itself and all its products from the store. Brands use the default page template (the two custom templates are specific to Ronald Isley and Sugarhill).
+
+## FedEx labels
+With `COMPADRES_FEDEX_LABELS=true`, a paid order has **Create label** then **Print label** (4x6 PDF, adult signature, the service the customer paid for). Creating it saves the tracking number, marks the order packed and queues the shipped email. **Cancel label** works until FedEx has the box. Labels are stored in `shipping_labels` (service role only). Not built: printing several at once, booking a pickup.
