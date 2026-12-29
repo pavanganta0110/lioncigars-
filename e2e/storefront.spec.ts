@@ -65,10 +65,10 @@ test("axe: age gate", async ({ page }) => {
 test.describe("legal pages", () => {
   const pages: [string, string][] = [["privacy", "Privacy Policy"], ["terms", "Terms of Sale"], ["age-policy", "Age Policy"], ["shipping", "Shipping Policy"], ["returns", "Returns Policy"], ["restrictions", "Shipping Restrictions"]];
   for (const [slug, title] of pages) {
-    test(`/legal/${slug} is a full page, still marked for legal review`, async ({ page }) => {
+    test(`/legal/${slug} is a full page with no draft notice`, async ({ page }) => {
       await enter(page, `/legal/${slug}`);
       await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible();
-      await expect(page.getByText("Legal review required.")).toBeVisible();
+      await expect(page.getByText("Legal review required.")).toHaveCount(0);
       expect(await page.locator("main h2").count()).toBeGreaterThanOrEqual(4);
       expect((await page.locator("main").innerText()).length).toBeGreaterThan(1200);
     });

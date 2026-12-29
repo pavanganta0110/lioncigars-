@@ -33,7 +33,6 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   const states = slug === "restrictions" ? await shippingStates() : null;
   return (
     <main id="main" className="prose-page legal-doc">
-      <p className="legal-flag" role="note"><strong>Legal review required.</strong> This page is a draft and is not approved legal text.</p>
       <h1>{page.title}</h1>
       <p className="legal-meta">Last updated {LEGAL_UPDATED}</p>
       <p className="legal-intro">{doc.intro}</p>
