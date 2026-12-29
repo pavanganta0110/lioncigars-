@@ -3,8 +3,9 @@ import { fedexTrackUrl } from "@/lib/domain/operations";
 import { formatUsd } from "@/lib/domain/money";
 import { can } from "@/lib/domain/permissions";
 import { serviceClient } from "@/lib/server/db";
+import { labelSetup } from "@/lib/server/label-service";
 import { requireStaff } from "@/lib/server/staff";
-import { refundAction, saveTrackingAction } from "../actions";
+import { cancelLabelAction, createLabelAction, refundAction, saveTrackingAction } from "../actions";
 import { CopyAddress } from "./CopyAddress";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +18,7 @@ const REFUND_MESSAGES: Record<string, string> = {
   refund_failed: "the processor declined the refund. Nothing was recorded as refunded.",
 };
 
-export default async function OrderDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string; refund?: string }> }) {
+export default async function OrderDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string; saved?: string; refund?: string; label?: string; labelError?: string }> }) {
   const staff = await requireStaff();
   const { id } = await params;
   const sp = await searchParams;
@@ -28,6 +29,8 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
     serviceClient().from("payments").select("id, provider, mode, status, amount_cents, captured_cents, refunded_cents, attempt, charge_ref, decline_code, created_at").eq("order_id", id).order("created_at", { ascending: false }),
     serviceClient().from("refunds").select("id, amount_cents, status, reason, provider_reference, created_at").eq("order_id", id).order("created_at", { ascending: false }),
   ]);
+  const { data: label } = await serviceClient().from("shipping_labels").select("tracking_number, created_at").eq("order_id", id).is("cancelled_at", null).maybeSingle();
+  const labels = labelSetup();
   const captured = (payments ?? []).find((p) => p.status === "captured");
   const reserved = (refunds ?? []).filter((r) => r.status !== "failed").reduce((n, r) => n + r.amount_cents, 0);
   const refundable = captured ? captured.captured_cents - reserved : 0;
@@ -73,6 +76,26 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
           <button className="adm-btn" type="submit">Issue refund</button>
         </form>
       )}
+      <h2>Shipping label</h2>
+      {sp.label === "created" && <p className="adm-note" role="status">Label made. The tracking number is saved and the customer&apos;s shipped email is queued.</p>}
+      {sp.label === "cancelled" && <p className="adm-note" role="status">Label cancelled. Destroy any printed copy.</p>}
+      {sp.labelError && <p className="adm-alert" role="alert">{sp.labelError.slice(0, 200)}</p>}
+      {!labels.ok && <p className="adm-note">{labels.reason}</p>}
+      {labels.ok && can(staff.role, "fulfill") && (label?.tracking_number ? (
+        <>
+          <p><a className="adm-btn" href={`/admin/orders/${o.id}/label`} target="_blank" rel="noreferrer">Print label</a> Adult signature required.</p>
+          <form action={cancelLabelAction} className="adm-inline">
+            <input type="hidden" name="orderId" value={o.id} />
+            <button className="adm-btn" type="submit">Cancel label (only before FedEx has the box)</button>
+          </form>
+        </>
+      ) : (o.status === "processing" || o.status === "packed") && (
+        <form action={createLabelAction} className="adm-inline">
+          <input type="hidden" name="orderId" value={o.id} />
+          <label>Customer phone (FedEx requires it)<input name="phone" type="tel" defaultValue={addr?.phone ?? ""} required /></label>
+          <button className="adm-btn" type="submit">Create label</button>
+        </form>
+      ))}
       <h2>Tracking</h2>
       {sp.saved && <p className="adm-note" role="status">Tracking number saved.</p>}
       {sp.error === "tracking" && <p className="adm-alert" role="alert">Tracking numbers are 6 to 34 letters or digits.</p>}
@@ -81,7 +104,7 @@ export default async function OrderDetail({ params, searchParams }: { params: Pr
       {can(staff.role, "fulfill") && (
         <form action={saveTrackingAction} className="adm-inline">
           <input type="hidden" name="orderId" value={o.id} />
-          <label>Tracking number (create the label in FedEx first)<input name="tracking" defaultValue={o.tracking_number ?? ""} required /></label>
+          <label>Tracking number (only for a label made outside this site)<input name="tracking" defaultValue={o.tracking_number ?? ""} required /></label>
           <button className="adm-btn" type="submit">Save tracking</button>
         </form>
       )}

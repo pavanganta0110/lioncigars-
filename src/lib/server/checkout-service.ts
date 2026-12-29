@@ -17,6 +17,7 @@ export const CHECKOUT_SESSION_COOKIE = "cc_chk";
 export const CheckoutForm = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   fullName: z.string().trim().min(2).max(120),
+  phone: z.string().trim().max(30).refine((v) => v.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "").length === 10),
   line1: z.string().trim().min(3).max(120),
   line2: z.string().trim().max(120).optional().default(""),
   city: z.string().trim().min(2).max(80),
@@ -78,7 +79,7 @@ export async function placeOrder(input: z.infer<typeof CheckoutForm>, attested: 
     p: {
       email: input.email, full_name: input.fullName, lease_key: leaseKey,
       items: lines.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
-      address: { recipient: input.fullName, line1: input.line1, line2: input.line2, city: input.city, state: input.state, postal_code: input.postalCode, country: "US" },
+      address: { recipient: input.fullName, phone: input.phone, line1: input.line1, line2: input.line2, city: input.city, state: input.state, postal_code: input.postalCode, country: "US" },
       shipping: { service: result.shipping.service, cents: result.shipping.cents },
       expected_subtotal_cents: result.subtotalCents, expected_tax_cents: result.tax.tax_cents,
       tax_snapshot: result.tax, compliance_snapshot: snapshot, compliance_snapshot_version: COMPLIANCE_SNAPSHOT_VERSION,

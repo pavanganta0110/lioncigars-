@@ -7,6 +7,7 @@ import { parseDollarsToCents } from "@/lib/payments/refund";
 import { serviceClient } from "@/lib/server/db";
 import { auditAdmin, requireStaff } from "@/lib/server/staff";
 import { notifyShipped } from "@/lib/server/email-service";
+import { cancelLabel, createLabel } from "@/lib/server/label-service";
 import { refundOrder } from "@/lib/server/refund-service";
 import { refreshTracking } from "@/lib/server/tracking-sync";
 
@@ -24,7 +25,23 @@ export async function markPackedAction(formData: FormData) {
   redirect("/admin");
 }
 
-/** Staff create the label in FedEx, then record the tracking number here. */
+async function labelStep(formData: FormData, run: (orderId: string, staffId: string) => ReturnType<typeof createLabel>, done: string) {
+  const staff = await requireStaff("fulfill");
+  const id = z.string().uuid().safeParse(formData.get("orderId"));
+  if (!id.success) redirect("/admin/orders");
+  const r = await run(id.data, staff.id);
+  revalidatePath(`/admin/orders/${id.data}`);
+  revalidatePath("/admin");
+  redirect(`/admin/orders/${id.data}?${r.ok ? `label=${done}` : `labelError=${encodeURIComponent(r.message)}`}`);
+}
+export async function createLabelAction(formData: FormData) {
+  await labelStep(formData, (o, s) => createLabel(o, s, String(formData.get("phone") ?? "")), "created");
+}
+export async function cancelLabelAction(formData: FormData) {
+  await labelStep(formData, cancelLabel, "cancelled");
+}
+
+/** For a label made outside this site: record its tracking number here. */
 export async function saveTrackingAction(formData: FormData) {
   const staff = await requireStaff("fulfill");
   const id = z.string().uuid().safeParse(formData.get("orderId"));
