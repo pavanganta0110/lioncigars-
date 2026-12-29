@@ -107,7 +107,7 @@ export const LEGAL_DOCS: Record<string, LegalDoc> = {
       { h: "Carrier and adult signature", p: ["We ship with FedEx. Every order requires an adult signature (21 or older, with valid government-issued photo ID). There are no exceptions and we cannot leave a package at the door. Please make sure an adult will be available to sign."] },
       { h: "Where we ship", ul: ["To street addresses in the United States where we are permitted to ship (see Shipping Restrictions).", "We do not ship to P.O. boxes, military (APO/FPO) addresses, or outside the United States.", "We may decline to ship to any address where we believe shipment is not lawful."] },
       { h: "Processing time", p: [`We pack your order after your payment is approved and our compliance checks pass. We aim to ship within ${LEGAL_FACTS.shipTargetBusinessDays} business day (Monday to Friday, excluding holidays). Orders can take longer in busy periods or extreme weather.`] },
-      { h: "Shipping cost", p: ["Your shipping options and price are calculated from FedEx rates for your address and your order, and shown before you pay. Shipping is added to your order total."] },
+      { h: "Shipping cost", p: ["Shipping is a flat $20.00 per order, sent by FedEx with an adult signature, and shown before you pay. Shipping is added to your order total."] },
       { h: "Tracking", p: ["When your order ships we email you a FedEx tracking number and link."] },
       { h: "Delivery attempts, refusals and returns to us", ul: [
         "If no adult is available to sign, or the recipient cannot show valid ID, FedEx will follow its own rules, which may include further attempts or holding the package.",
