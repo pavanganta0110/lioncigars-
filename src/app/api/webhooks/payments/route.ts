@@ -9,6 +9,7 @@ const MAX_BODY = 256 * 1024;
  * Processor webhooks. Signature is verified over the RAW body before anything is parsed or stored; any failure is a
  * 401 and writes nothing. Each event id is processed once (replays are acknowledged and ignored).
  * Mock: HMAC-SHA256 hex in `x-compadres-signature`. QuickBooks: base64 HMAC in `intuit-signature`.
+ * NMI: `t=<nonce>,s=<hex HMAC-SHA256>` in `webhook-signature`.
  */
 export async function POST(req: Request) {
   const declared = Number(req.headers.get("content-length") ?? 0);

@@ -9,7 +9,7 @@ export type PaymentFailureCode = "declined" | "invalid_token" | "provider_error"
 /** `message` is safe to show customers and staff. It never contains processor payloads or secrets. */
 export type PaymentFailure = { ok: false; code: PaymentFailureCode; message: string; providerCode?: string };
 
-export type AuthorizeRequest = { amountCents: number; token: string; idempotencyKey: string; description?: string };
+export type AuthorizeRequest = { amountCents: number; token: string; idempotencyKey: string; description?: string; postalCode?: string };
 export type AuthorizeResult = { ok: true; reference: string; amountCents: number } | PaymentFailure;
 export type CaptureRequest = { reference: string; amountCents: number; idempotencyKey: string };
 export type CaptureResult = { ok: true; reference: string } | PaymentFailure;
@@ -29,7 +29,7 @@ export type PaymentEvent = {
 export type WebhookVerification = { ok: true; events: PaymentEvent[] } | { ok: false; reason: "bad_signature" | "bad_payload" | "not_configured" };
 
 export interface PaymentProvider {
-  readonly name: "mock" | "quickbooks" | "authorizenet" | "none";
+  readonly name: "mock" | "quickbooks" | "authorizenet" | "nmi" | "none";
   readonly mode: PaymentMode;
   authorize(req: AuthorizeRequest): Promise<AuthorizeResult>;
   capture(req: CaptureRequest): Promise<CaptureResult>;
