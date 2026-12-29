@@ -20,6 +20,8 @@ Nothing here is approved for production. Live payments need (1) `APP_ENV=product
 | unset / `mock` | Mock processor. **Refused when `APP_ENV=production`** (payments unavailable). |
 | `quickbooks`, not configured | **Unavailable.** Never silently mocked. |
 | `quickbooks`, configured | Intuit **sandbox**, unless `APP_ENV=production` AND `COMPADRES_PAYMENT_PRODUCTION_APPROVED=true` (then live API host). |
+| `nmi`, not configured | **Unavailable.** |
+| `nmi`, configured | NMI **sandbox** (`sandbox.nmi.com`), unless both live gates pass. |
 
 Mock test cards: `4242 4242 4242 4242` approves, `4000 0000 0000 0002` declines.
 
@@ -27,7 +29,7 @@ Mock test cards: `4242 4242 4242 4242` approves, `4000 0000 0000 0002` declines.
 Owner/manager only (`refund` permission) from the admin order page. The amount is validated in the action and again in SQL (`begin_refund` reserves it, so two clicks cannot exceed the captured total). The processor performs the refund, then `finish_refund` records it; the order becomes `refunded` when fully refunded. A refund can only go through the processor and mode that took the payment. Every step is audited (`refund.requested/completed/failed/rejected`). Refunds do not restock inventory.
 
 ## Webhooks
-`POST /api/webhooks/payments`. The signature is verified over the raw body before parsing (mock: HMAC-SHA256 hex in `x-compadres-signature` using `COMPADRES_PAYMENT_WEBHOOK_SECRET`; QuickBooks: base64 HMAC in `intuit-signature` using the verifier token). Bad or missing signature: 401 and nothing is stored. Each event id is claimed in `payment_events` first, so replays are ignored. Only `charge.refunded` events change data (a refund made directly at the processor is recorded once); everything else is recorded in the audit log.
+`POST /api/webhooks/payments`. The signature is verified over the raw body before parsing (mock: HMAC-SHA256 hex in `x-compadres-signature` using `COMPADRES_PAYMENT_WEBHOOK_SECRET`; QuickBooks: base64 HMAC in `intuit-signature` using the verifier token; NMI: `Webhook-Signature: t=<nonce>,s=<hex>`, HMAC-SHA256 of `nonce.body` with `NMI_WEBHOOK_SIGNING_KEY`). Bad or missing signature: 401 and nothing is stored. Each event id is claimed in `payment_events` first, so replays are ignored. Only `charge.refunded` events change data (a refund made directly at the processor is recorded once); everything else is recorded in the audit log.
 
 ## QuickBooks Payments (Intuit)
 OAuth2 authorization-code flow with scope `com.intuit.quickbooks.payment`. The owner clicks **Connect QuickBooks** on Admin > Payments. Refresh tokens rotate, so they are stored in `payment_credentials`, AES-256-GCM encrypted with `COMPADRES_TOKEN_ENCRYPTION_KEY` (never stored in the database). Set the variables with `node scripts/set-quickbooks.mjs .env.staging` (prompts, prints nothing) and in Vercel.
@@ -50,3 +52,6 @@ Select with `COMPADRES_PAYMENT_PROVIDER=authorizenet` and set `AUTHNET_API_LOGIN
 - **Refunds:** Authorize.net refunds only SETTLED charges (usually the next day). A full refund of an unsettled charge is voided instead; a partial refund of an unsettled charge is refused until it settles.
 - **Webhook:** add `https://YOUR-SITE/api/webhooks/payments` under Account > Webhooks, signed with the Signature Key. Void/capture events are logged; refund events made in the Authorize.net dashboard are logged but not auto-matched (the payload carries no original charge id).
 - **Not yet exercised against Authorize.net's sandbox from this codebase** (covered by fake-transport tests). Run a sandbox test order before going live, and confirm in writing that Authorize.net has approved tobacco sales.
+
+## NMI
+Card inputs are frames served by NMI (Collect.js); the server gets a single-use token. Unsettled charges cannot be refunded at NMI: a full refund voids them, a partial one has to wait for settlement. NMI's refund webhook does not name the original charge, so **refund from the store admin**, not the NMI control panel, or the order will not show it. Not yet exercised against NMI itself.

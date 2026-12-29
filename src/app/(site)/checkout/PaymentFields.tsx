@@ -2,8 +2,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { mockTokenForCard } from "@/lib/payments/token";
 import { acceptJsMessage, encodeAnetToken } from "@/lib/payments/authorizenet/token";
+import { NmiFields, nmiTokenize } from "./NmiFields";
 
-export type Tokenizer = { kind: "mock" } | { kind: "quickbooks"; url: string } | { kind: "authorizenet"; scriptUrl: string; apiLoginId: string; clientKey: string };
+export type Tokenizer = { kind: "mock" } | { kind: "quickbooks"; url: string } | { kind: "authorizenet"; scriptUrl: string; apiLoginId: string; clientKey: string } | { kind: "nmi"; scriptUrl: string; tokenizationKey: string };
 
 const digits = (v: string) => v.replace(/\D/g, "");
 
@@ -21,14 +22,18 @@ export function PaymentFields({ tokenizer, error }: { tokenizer: Tokenizer; erro
         ? <p className="notice" role="note">Sandbox payment: no real card is charged. Test card 4242 4242 4242 4242 approves; 4000 0000 0000 0002 declines. Use any future expiry and any 3-digit code.</p>
         : tokenizer.kind === "authorizenet"
           ? <p className="notice" role="note">Your card is sent securely to Authorize.net. Our site never sees the card number.</p>
+          : tokenizer.kind === "nmi"
+          ? <p className="notice" role="note">Your card is entered directly with our payment processor. Our site never sees the card number.</p>
           : <p className="notice" role="note">Sandbox payment through Intuit: no real card is charged. Use Intuit&apos;s sandbox test cards.</p>}
       {error && <p className="notice notice-error" role="alert">{error}</p>}
-      <div className="form-grid">
-        <label className="wide">Name on card<input id="cc-name" autoComplete="cc-name" /></label>
-        <label className="wide">Card number<input id="cc-number" inputMode="numeric" autoComplete="cc-number" /></label>
-        <label>Expiry (MM/YY)<input id="cc-exp" inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" /></label>
-        <label>Security code<input id="cc-csc" inputMode="numeric" autoComplete="cc-csc" /></label>
-      </div>
+      {tokenizer.kind === "nmi" ? <NmiFields tokenizer={tokenizer} /> : (
+        <div className="form-grid">
+          <label className="wide">Name on card<input id="cc-name" autoComplete="cc-name" /></label>
+          <label className="wide">Card number<input id="cc-number" inputMode="numeric" autoComplete="cc-number" /></label>
+          <label>Expiry (MM/YY)<input id="cc-exp" inputMode="numeric" autoComplete="cc-exp" placeholder="MM/YY" /></label>
+          <label>Security code<input id="cc-csc" inputMode="numeric" autoComplete="cc-csc" /></label>
+        </div>
+      )}
       <input type="hidden" name="paymentToken" defaultValue="" />
     </fieldset>
   );
@@ -52,7 +57,7 @@ function loadAcceptJs(url: string): Promise<AcceptGlobal> {
   });
 }
 
-async function tokenize(t: Tokenizer, f: Fields): Promise<string> {
+async function tokenize(t: Exclude<Tokenizer, { kind: "nmi" }>, f: Fields): Promise<string> {
   if (!/^\d{13,19}$/.test(f.number)) throw new Error("Enter a valid card number.");
   if (!/^(0[1-9]|1[0-2])$/.test(f.month) || !/^\d{4}$/.test(f.year)) throw new Error("Enter the expiry as MM/YY.");
   if (!/^\d{3,4}$/.test(f.cvc)) throw new Error("Enter the security code.");
@@ -79,6 +84,15 @@ async function tokenize(t: Tokenizer, f: Fields): Promise<string> {
   return j.value;
 }
 
+function submitWith(form: HTMLFormElement, hidden: HTMLInputElement, token: string) {
+  hidden.value = token;
+  // Defer: a requestSubmit() made while the browser is still dispatching the original submit event is ignored.
+  setTimeout(() => {
+    form.requestSubmit();                       // React reads the form data synchronously during this call
+    hidden.value = "";                          // tokens are single use; never leave one behind
+  }, 0);
+}
+
 /** Returns an onSubmit handler: tokenize first, then submit the form with only the opaque token attached. */
 export function useTokenizedSubmit(tokenizer: Tokenizer | null) {
   const [error, setError] = useState<string | undefined>();
@@ -88,6 +102,11 @@ export function useTokenizedSubmit(tokenizer: Tokenizer | null) {
     const hidden = form.elements.namedItem("paymentToken") as HTMLInputElement | null;
     if (!hidden || hidden.value) return;           // already tokenized: let the form post
     e.preventDefault();
+    if (tokenizer.kind === "nmi") {   // the card lives in NMI's frames, not in our inputs
+      setError(undefined);
+      nmiTokenize().then((token) => submitWith(form, hidden, token), (err: unknown) => setError(err instanceof Error ? err.message : "Check your card details."));
+      return;
+    }
     const val = (id: string) => (form.querySelector<HTMLInputElement>(`#${id}`)?.value ?? "");
     const exp = digits(val("cc-exp"));
     const fields: Fields = {
@@ -96,13 +115,8 @@ export function useTokenizedSubmit(tokenizer: Tokenizer | null) {
     };
     setError(undefined);
     tokenize(tokenizer, fields).then((token) => {
-      hidden.value = token;
       for (const id of ["cc-number", "cc-exp", "cc-csc", "cc-name"]) { const el = form.querySelector<HTMLInputElement>(`#${id}`); if (el) el.value = ""; }
-      // Defer: a requestSubmit() made while the browser is still dispatching the original submit event is ignored.
-      setTimeout(() => {
-        form.requestSubmit();                       // React reads the form data synchronously during this call
-        hidden.value = "";                          // tokens are single use; never leave one behind
-      }, 0);
+      submitWith(form, hidden, token);
     }, (err: unknown) => setError(err instanceof Error ? err.message : "Check your card details."));
   };
   return { onSubmit, error };

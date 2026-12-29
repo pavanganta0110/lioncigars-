@@ -12,6 +12,8 @@ import { QuickBooksOAuth } from "@/lib/payments/quickbooks/oauth";
 import { QuickBooksPaymentsProvider } from "@/lib/payments/quickbooks/provider";
 import { authorizenetAcceptJsUrl, authorizenetConfigFromEnv, authorizenetConfigured } from "@/lib/payments/authorizenet/config";
 import { AuthorizeNetProvider } from "@/lib/payments/authorizenet/provider";
+import { nmiCollectJsUrl, nmiConfigFromEnv, nmiConfigured } from "@/lib/payments/nmi/config";
+import { NmiProvider } from "@/lib/payments/nmi/provider";
 import { UnavailablePaymentProvider, type PaymentMode, type PaymentProvider } from "@/lib/payments/types";
 import { DbTokenStore } from "./payment-credentials";
 
@@ -38,7 +40,7 @@ export function shippingProvider(): { provider: ShippingProvider; mode: Provider
 
 // ---------------------------------------------------------------- payments
 /** What the browser needs to turn a card into a token. Public values only. */
-export type Tokenizer = { kind: "mock" } | { kind: "quickbooks"; url: string } | { kind: "authorizenet"; scriptUrl: string; apiLoginId: string; clientKey: string };
+export type Tokenizer = { kind: "mock" } | { kind: "quickbooks"; url: string } | { kind: "authorizenet"; scriptUrl: string; apiLoginId: string; clientKey: string } | { kind: "nmi"; scriptUrl: string; tokenizationKey: string };
 
 export type PaymentSetup = {
   provider: PaymentProvider;
@@ -56,17 +58,18 @@ export type PaymentSetup = {
 };
 
 /**
- * COMPADRES_PAYMENT_PROVIDER=quickbooks selects Intuit, =authorizenet selects Authorize.net; not configured => UNAVAILABLE, never silently mocked.
+ * COMPADRES_PAYMENT_PROVIDER=quickbooks selects Intuit, =authorizenet selects Authorize.net, =nmi selects NMI; not configured => UNAVAILABLE, never silently mocked.
  * Live only if APP_ENV=production AND COMPADRES_PAYMENT_PRODUCTION_APPROVED=true. Unset/mock => mock, refused in production.
  */
 export async function paymentSetup(): Promise<PaymentSetup> {
   const env = process.env;
   const qb = quickbooksConfigFromEnv(env);
   const an = authorizenetConfigFromEnv(env);
+  const nmi = nmiConfigFromEnv(env);
   // Stray spaces from pasting into a dashboard must not silently keep payments in sandbox.
   const appEnv = env.APP_ENV?.trim();
   const approved = env.COMPADRES_PAYMENT_PRODUCTION_APPROVED?.trim().toLowerCase();
-  const sel = selectPayment({ appEnv, provider: env.COMPADRES_PAYMENT_PROVIDER?.trim().toLowerCase(), approved, quickbooksConfigured: quickbooksConfigured(qb), authorizenetConfigured: authorizenetConfigured(an) });
+  const sel = selectPayment({ appEnv, provider: env.COMPADRES_PAYMENT_PROVIDER?.trim().toLowerCase(), approved, quickbooksConfigured: quickbooksConfigured(qb), authorizenetConfigured: authorizenetConfigured(an), nmiConfigured: nmiConfigured(nmi) });
   if (sel.kind === "unavailable") {
     return { provider: new UnavailablePaymentProvider(), mode: "disabled", paymentMode: "disabled", name: "none", connected: null, productionReady: false, detail: `Unavailable: ${sel.reason} Checkout cannot take payments.`, tokenizer: null };
   }
@@ -82,6 +85,14 @@ export async function paymentSetup(): Promise<PaymentSetup> {
       productionReady: sel.mode === "live",
       detail: sel.mode === "live" ? "Authorize.net, LIVE gates satisfied." : "Authorize.net sandbox (no real money).",
       tokenizer: { kind: "authorizenet", scriptUrl: authorizenetAcceptJsUrl(sel.mode), apiLoginId: an.apiLoginId, clientKey: an.clientKey },
+    };
+  }
+  if (sel.kind === "nmi") {
+    return {
+      provider: new NmiProvider(sel.mode, nmi, fetchTransport), mode: sel.mode, paymentMode: sel.mode, name: "nmi", connected: true,
+      productionReady: sel.mode === "live",
+      detail: sel.mode === "live" ? "NMI, LIVE gates satisfied." : "NMI sandbox (no real money).",
+      tokenizer: { kind: "nmi", scriptUrl: nmiCollectJsUrl(sel.mode, nmi), tokenizationKey: nmi.tokenizationKey },
     };
   }
   const store = new DbTokenStore(qb.encryptionKey);
