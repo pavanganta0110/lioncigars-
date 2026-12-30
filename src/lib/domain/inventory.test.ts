@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { slugify, stockAlerts, stockState } from "./inventory";
-import { dailySeries, summarizeRefunds, summarizeSales, topProducts, type SalesLine, type SalesOrder } from "./sales";
+import { dailySeries, summarizeCollected, summarizeRefunds, summarizeSales, topProducts, type SalesLine, type SalesOrder } from "./sales";
 import { calculateTax, formatBps, parsePercentToBps, ADMIN_OVERRIDE, type TaxRateRow } from "./tax";
 
 const now = new Date("2026-10-08T18:00:00Z");
@@ -87,5 +87,13 @@ describe("refund totals", () => {
     const now = new Date("2026-12-30T12:00:00Z");
     expect(summarizeRefunds([{ amount_cents: 3626, created_at: "2026-12-30T04:00:00Z" }, { amount_cents: 999, created_at: "2026-10-01T00:00:00Z" }], now)).toEqual({ cents: 3626, count: 1 });
     expect(summarizeRefunds([], now)).toEqual({ cents: 0, count: 0 });
+  });
+});
+
+describe("collected breakdown", () => {
+  it("splits paid orders into products, shipping and tax; unpaid ones do not count", () => {
+    const now = new Date("2026-12-30T12:00:00Z");
+    const o = { created_at: "2026-12-30T01:00:00Z", paid_at: null, total_cents: 3626, subtotal_cents: 1499, shipping_cents: 2000, tax_cents: 127 };
+    expect(summarizeCollected([{ ...o, status: "refunded" }, { ...o, status: "pending" }], now)).toEqual({ items: 1499, shipping: 2000, tax: 127 });
   });
 });

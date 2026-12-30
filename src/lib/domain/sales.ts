@@ -1,6 +1,6 @@
 import { isPaid } from "./operations";
 
-export type SalesOrder = { status: string; created_at: string; paid_at: string | null; total_cents: number };
+export type SalesOrder = { status: string; created_at: string; paid_at: string | null; total_cents: number; subtotal_cents?: number; shipping_cents?: number; tax_cents?: number };
 export type SalesLine = { name: string; sku: string; quantity: number; unit_price_cents: number; order: { status: string; created_at: string; paid_at: string | null } };
 
 const DAY = 86_400_000;
@@ -56,4 +56,12 @@ export function summarizeRefunds(refunds: { amount_cents: number; created_at: st
   const from = now.getTime() - days * 86400_000;
   const recent = refunds.filter((r) => new Date(r.created_at).getTime() >= from);
   return { cents: recent.reduce((n, r) => n + r.amount_cents, 0), count: recent.length };
+}
+
+/** What customers paid in the last N days, split into products, shipping and tax. Before refunds. */
+export function summarizeCollected(orders: SalesOrder[], now: Date, days = 30): { items: number; shipping: number; tax: number } {
+  const from = now.getTime() - days * DAY;
+  return orders.filter((o) => isPaid(o.status) && at(o) >= from).reduce(
+    (s, o) => ({ items: s.items + (o.subtotal_cents ?? 0), shipping: s.shipping + (o.shipping_cents ?? 0), tax: s.tax + (o.tax_cents ?? 0) }),
+    { items: 0, shipping: 0, tax: 0 });
 }
