@@ -95,7 +95,7 @@ export async function payOrder(orderId: string, token: unknown): Promise<PayResu
   const auth = await setup.provider.authorize({ amountCents: o.total_cents, token, idempotencyKey: paymentId, description: "Lion Cigars order", postalCode: o.shipping_address?.postal_code });
   if (!auth.ok) {
     await setState({ status: auth.code === "declined" ? "declined" : "failed", decline_code: (auth.providerCode ?? auth.code).slice(0, 80) });
-    await auditPayment(auth.code === "declined" ? "payment.declined" : "payment.authorize_failed", orderId, { ...meta, code: auth.code, providerCode: auth.providerCode });
+    await auditPayment(auth.code === "declined" ? "payment.declined" : "payment.authorize_failed", orderId, { ...meta, code: auth.code, providerCode: auth.providerCode, reason: auth.staffReason });
     return { ok: false, code: auth.code === "declined" ? "payment_declined" : auth.code === "invalid_token" ? "invalid_payment_token" : auth.code === "unavailable" ? "payment_unavailable" : "payment_error" };
   }
   await setState({ status: "authorized", authorization_ref: auth.reference });
