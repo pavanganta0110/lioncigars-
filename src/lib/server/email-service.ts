@@ -61,7 +61,7 @@ export async function processOutbox(limit = 20): Promise<OutboxResult> {
     const finish = (outcome: string, id?: string, err?: string) => db.rpc("finish_email", { p_id: row.id, p_outcome: outcome, p_provider: setup.name, p_provider_id: id ?? null, p_error: err ?? null });
     if (!recipientAllowed(setup.mode, row.to_email, setup.allowlist)) { await finish("skipped", undefined, "sandbox_recipient_not_allowed"); out.skipped++; continue; }
     const r = renderEmail(row.kind, row.payload);
-    const res = await setup.provider.send({ to: row.to_email, subject: r.subject, html: r.html, text: r.text, idempotencyKey: row.dedupe_key, replyTo: row.kind.startsWith("admin_") ? undefined : helpAddress() });
+    const res = await setup.provider.send({ to: row.to_email, subject: r.subject, html: r.html, text: r.text, idempotencyKey: row.dedupe_key, replyTo: row.kind.startsWith("admin_") || (row.payload as { staff?: boolean }).staff ? undefined : helpAddress() });
     if (res.ok) { await finish("sent", res.id); out.sent++; }
     else if (res.retryable) { await finish("retry", undefined, res.code); out.retry++; }
     else { await finish("dead", undefined, res.code); out.dead++; }
@@ -153,6 +153,8 @@ export async function notifyRefund(orderId: string, refundId: string, amountCent
   try {
     const o = await loadOrder(orderId);
     if (!o) return;
+    const setup = emailSetup();
+    for (const to of setup.adminEmails) await enqueue("refund_issued", `refund_issued:${refundId}:${to}`, to, { staff: true, orderId: o.id, number: o.number, amount_cents: amountCents, fully, siteUrl: setup.siteUrl });
     await enqueue("refund_issued", `refund_issued:${refundId}`, o.email, { orderId: o.id, number: o.number, name: o.customers?.full_name ?? undefined, amount_cents: amountCents, fully, siteUrl: emailSetup().siteUrl, items: await orderLines(o), total_cents: o.total_cents, date: emailDate(), help: helpAddress() });
   } catch { /* best effort */ }
   sendSoon();
