@@ -101,6 +101,14 @@ describe("templates", () => {
     const r = renderEmail("order_confirmation", { ...order, siteUrl: "https://shop.example.com", help: "sales@example.com" });
     for (const s of ["within 4 hours", "https://shop.example.com/legal/terms", "https://shop.example.com/legal/privacy", "https://shop.example.com/legal/returns"]) { expect(r.text).toContain(s); expect(r.html).toContain(s); }
   });
+  it("customer emails end with a thank you; staff emails do not", () => {
+    for (const kind of ["order_confirmation", "order_shipped", "order_delivered", "refund_issued"] as const) {
+      const r = renderEmail(kind, { ...order, tracking: "794600000000", amount_cents: 500, fully: true });
+      expect(r.text).toContain("Thank you for shopping with us!");
+      expect(r.html).toContain("Thank you for shopping with us!");
+    }
+    expect(renderEmail("admin_test", { sentBy: "a@b.co" }).html).not.toContain("shopping with us");
+  });
   it("refund, admin and low-stock emails say what happened", () => {
     expect(renderEmail("refund_issued", { orderId: "x", number: 7, amount_cents: 500, fully: false }).text).toContain("partial refund of $5.00");
     expect(renderEmail("admin_low_stock", { name: "Plug", sku: "P1", stock: 0, threshold: 5, state: "out" }).subject).toBe("OUT OF STOCK: Plug");

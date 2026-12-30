@@ -50,7 +50,17 @@ const helpText = (help: string | undefined, number: number) => (help ? `\nQuesti
 const helpHtml = (help: string | undefined, number: number) => (help ? `<p style="font-size:14px">Questions or a refund request? Email <a href="mailto:${esc(help)}?subject=${encodeURIComponent(`Order #${number}`)}" style="color:#7a4f0c">${esc(help)}</a> with order #${number}.</p>` : "");
 const at = (siteUrl: string | undefined, path: string) => safeUrl(siteUrl ? `${siteUrl.replace(/\/+$/, "")}${path}` : null);
 
+const THANKS = "Thank you for shopping with us!";
+const FOOTER = '<p style="font-size:12px;color:#5f554b;margin:16px 0 0">';
+
+/** Every email to a customer ends with a thank you; staff emails do not. */
 export function renderEmail(kind: EmailKind, payload: unknown): Rendered {
+  const r = render(kind, payload);
+  if (kind.startsWith("admin_")) return r;
+  return { ...r, text: `${r.text}\n${THANKS}\n`, html: r.html.replace(`</div>${FOOTER}`, `<p style="font-size:15px;margin:20px 0 0"><strong>${THANKS}</strong></p></div>${FOOTER}`) };
+}
+
+function render(kind: EmailKind, payload: unknown): Rendered {
   switch (kind) {
     case "order_confirmation": {
       const p = payload as OrderPayload;
