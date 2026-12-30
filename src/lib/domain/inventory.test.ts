@@ -94,6 +94,18 @@ describe("collected breakdown", () => {
   it("splits paid orders into products, shipping and tax; unpaid ones do not count", () => {
     const now = new Date("2026-12-30T12:00:00Z");
     const o = { created_at: "2026-12-30T01:00:00Z", paid_at: null, total_cents: 3626, subtotal_cents: 1499, shipping_cents: 2000, tax_cents: 127 };
-    expect(summarizeCollected([{ ...o, status: "refunded" }, { ...o, status: "pending" }], now)).toEqual({ items: 1499, shipping: 2000, tax: 127 });
+    expect(summarizeCollected([{ ...o, status: "processing" }, { ...o, status: "pending" }], now)).toEqual({ items: 1499, shipping: 2000, tax: 127 });
+  });
+});
+
+describe("refunds come off sales", () => {
+  const now = new Date("2026-12-30T12:00:00Z");
+  const o = { created_at: "2026-12-30T01:00:00Z", paid_at: null, total_cents: 1000, subtotal_cents: 700, shipping_cents: 200, tax_cents: 100 };
+  it("a fully refunded order is no sale; a part refund comes off the total and its split", () => {
+    const full = { ...o, status: "refunded", refunded_cents: 1000 };
+    const part = { ...o, status: "processing", refunded_cents: 500 };
+    expect(summarizeSales([full], now).days30).toEqual({ orders: 0, cents: 0 });
+    expect(summarizeSales([full, part], now).days30).toEqual({ orders: 1, cents: 500 });
+    expect(summarizeCollected([full, part], now)).toEqual({ items: 350, shipping: 100, tax: 50 });
   });
 });

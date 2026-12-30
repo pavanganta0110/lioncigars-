@@ -24,7 +24,7 @@ export default async function SalesTax({ searchParams }: { searchParams: Promise
         <a className="adm-btn" href={`/admin/sales-tax/export?from=${iso(from)}&to=${iso(toIncl)}`}>Export CSV</a>
       </form>
       <p><Link href="/admin/sales-tax/payments">Record tax payments and see what is still owed</Link>. Payments are made in each state&apos;s own tax portal; this system tracks them and does not send money.</p>
-      <p>Finalized sales include processing, packed, completed and refunded orders. Refunds count in the period they were issued.</p>
+      <p>Finalized sales include processing, packed, completed and refunded orders. Refunds count in the period they were issued, and their share is taken off taxable sales and tax.</p>
       <div className="adm-table-wrap" tabIndex={0}><table className="adm-table">
         <thead><tr><th>State</th><th>Orders</th><th>Boxes sold</th><th>Taxable sales</th><th>Estimated tax collected</th><th>Refunds</th></tr></thead>
         <tbody>

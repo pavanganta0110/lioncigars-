@@ -12,7 +12,7 @@ export default async function Analytics() {
   return (
     <>
       <h1>Analytics</h1>
-      <p className="adm-note">Gross sales from paid orders (processing, packed, completed, refunded). Pending and cancelled orders are not counted. Refunds are shown separately and subtracted only in Net sales.</p>
+      <p className="adm-note">Sales after refunds, from paid orders. Pending, cancelled and fully refunded orders are not counted.</p>
       <SalesPanel orders={orders} lines={lines} refunds={refunds} alerts={alerts} now={now} days={30} />
     </>
   );

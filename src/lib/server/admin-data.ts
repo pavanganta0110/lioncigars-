@@ -4,13 +4,13 @@ import type { OpsOrder } from "@/lib/domain/operations";
 
 export type OrderRow = OpsOrder & {
   email: string; total_cents: number; tax_cents: number; subtotal_cents: number; shipping_cents: number;
-  state: string | null; item_count: number;
+  state: string | null; item_count: number; refunded_cents: number;
 };
 
-const COLS = "id, number, status, created_at, paid_at, packed_at, tracking_number, carrier_status_code, carrier_status_checked_at, email, total_cents, tax_cents, subtotal_cents, shipping_cents, shipping_address, order_items(quantity)";
+const COLS = "id, number, status, created_at, paid_at, packed_at, tracking_number, carrier_status_code, carrier_status_checked_at, email, total_cents, tax_cents, subtotal_cents, shipping_cents, shipping_address, order_items(quantity), refunds(amount_cents, status)";
 
-type Raw = Omit<OrderRow, "state" | "item_count"> & { shipping_address: { state?: string } | null; order_items: { quantity: number }[] };
-const shape = (r: Raw): OrderRow => ({ ...r, state: r.shipping_address?.state ?? null, item_count: (r.order_items ?? []).reduce((n, i) => n + i.quantity, 0) });
+type Raw = Omit<OrderRow, "state" | "item_count" | "refunded_cents"> & { refunds: { amount_cents: number; status: string }[] | null; shipping_address: { state?: string } | null; order_items: { quantity: number }[] };
+const shape = (r: Raw): OrderRow => ({ ...r, refunded_cents: (r.refunds ?? []).filter((f) => f.status === "completed").reduce((n, f) => n + f.amount_cents, 0), state: r.shipping_address?.state ?? null, item_count: (r.order_items ?? []).reduce((n, i) => n + i.quantity, 0) });
 
 export async function loadOrders(opts: { sinceDays?: number; limit?: number } = {}): Promise<OrderRow[]> {
   let q = serviceClient().from("orders").select(COLS).order("created_at", { ascending: false }).limit(opts.limit ?? 500);
