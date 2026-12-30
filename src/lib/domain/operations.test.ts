@@ -120,3 +120,15 @@ describe("tax remittance tracking", () => {
     for (const bad of ["0", "-1", "1.234", "abc", "", "1e3", "$5"]) expect(parseDollarsToCents(bad)).toBeNull();
   });
 });
+
+describe("tax after refunds", () => {
+  it("a full refund removes that order's tax; a later month shows it as a minus", async () => {
+    const { buildTaxReport } = await import("./taxReport");
+    const order = { status: "refunded", created_at: "2026-12-30T01:00:00Z", tax_cents: 127, subtotal_cents: 1499, shipping_cents: 2000, total_cents: 3626, state: "MO" };
+    const refund = { amount_cents: 3626, created_at: "2026-12-30T04:00:00Z", state: "MO", order };
+    const dec = buildTaxReport([order], [refund], new Date("2026-12-01"), new Date("2027-01-01"));
+    expect(dec.totals).toMatchObject({ taxable_cents: 0, tax_estimated_cents: 0, refunds_cents: 3626 });
+    const jan = buildTaxReport([order], [{ ...refund, created_at: "2027-01-05T00:00:00Z" }], new Date("2027-01-01"), new Date("2027-02-01"));
+    expect(jan.totals).toMatchObject({ taxable_cents: -1499, tax_estimated_cents: -127 });
+  });
+});

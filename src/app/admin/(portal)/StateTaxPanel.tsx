@@ -12,7 +12,7 @@ export function StateTaxPanel({ report, label, outstanding }: { report: Report; 
   const totalOwed = outstanding.reduce((n, o) => n + o.outstanding_cents, 0);
   return (
     <>
-      <p className="adm-note" role="note"><strong>Estimates only.</strong> {report.disclaimer} Refunds are shown separately and not netted out of the tax. Payments are made in each state&apos;s own tax portal and recorded here; this system does not send money. {label}</p>
+      <p className="adm-note" role="note"><strong>Estimates only.</strong> {report.disclaimer} Taxable sales and tax are after refunds. Payments are made in each state&apos;s own tax portal and recorded here; this system does not send money. {label}</p>
       {rows.length === 0 ? <p>No paid orders yet this month.</p> : (
         <div className="adm-table-wrap" tabIndex={0}><table className="adm-table">
           <caption className="sr-only">Boxes sold and estimated sales tax by state</caption>

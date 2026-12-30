@@ -1,7 +1,7 @@
 import { isPaid } from "./operations";
 
 export type ReportOrder = { status: string; created_at: string; tax_cents: number; subtotal_cents: number; shipping_cents: number; total_cents: number; state: string | null; /** boxes (units) on the order */ units?: number };
-export type ReportRefund = { amount_cents: number; created_at: string; state: string | null };
+export type ReportRefund = { amount_cents: number; created_at: string; state: string | null; /** the refunded order's amounts, to work out how much tax went back */ order?: { subtotal_cents: number; tax_cents: number; total_cents: number } };
 export type StateRow = { state: string; orders: number; units: number; taxable_cents: number; tax_estimated_cents: number; refunds_cents: number };
 
 export const TAX_REPORT_DISCLAIMER =
@@ -10,6 +10,7 @@ export const TAX_REPORT_DISCLAIMER =
 /**
  * Finalized sales = ALL paid statuses (processing, packed, completed, refunded). Pending/cancelled never count.
  * Refunds belong to the period in which they were created, so later refunds never rewrite an earlier period.
+ * A refund takes its share of taxable sales and tax back out; a period can therefore be negative.
  */
 export function buildTaxReport(orders: ReportOrder[], refunds: ReportRefund[], from: Date, to: Date) {
   const inRange = (iso: string) => { const t = new Date(iso).getTime(); return t >= from.getTime() && t < to.getTime(); };
@@ -22,7 +23,13 @@ export function buildTaxReport(orders: ReportOrder[], refunds: ReportRefund[], f
   for (const o of orders) if (isPaid(o.status) && inRange(o.created_at)) {
     const r = row(o.state); r.orders++; r.units += o.units ?? 0; r.taxable_cents += o.subtotal_cents; r.tax_estimated_cents += o.tax_cents;
   }
-  for (const f of refunds) if (inRange(f.created_at)) row(f.state).refunds_cents += f.amount_cents;
+  for (const f of refunds) if (inRange(f.created_at)) {
+    const r = row(f.state); r.refunds_cents += f.amount_cents;
+    if (f.order?.total_cents) {
+      const share = f.amount_cents / f.order.total_cents;
+      r.taxable_cents -= Math.round(f.order.subtotal_cents * share); r.tax_estimated_cents -= Math.round(f.order.tax_cents * share);
+    }
+  }
   const list = [...rows.values()].sort((a, b) => a.state.localeCompare(b.state));
   const sum = (k: keyof Omit<StateRow, "state">) => list.reduce((n, r) => n + r[k], 0);
   return { rows: list, totals: { orders: sum("orders"), units: sum("units"), taxable_cents: sum("taxable_cents"), tax_estimated_cents: sum("tax_estimated_cents"), refunds_cents: sum("refunds_cents") }, disclaimer: TAX_REPORT_DISCLAIMER };

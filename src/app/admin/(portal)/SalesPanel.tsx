@@ -5,7 +5,7 @@ import { dailySeries, summarizeCollected, summarizeRefunds, summarizeSales, topP
 
 const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-/** "What is selling": revenue windows, refunds and net, a 14-day chart, best sellers and low-stock alerts. */
+/** "What is selling": revenue windows after refunds, a 14-day chart, best sellers and low-stock alerts. */
 export function SalesPanel({ orders, lines, refunds, alerts, now, days = 14 }: { orders: SalesOrder[]; lines: SalesLine[]; refunds: { amount_cents: number; created_at: string }[]; alerts: StockAlert[]; now: Date; days?: number }) {
   const s = summarizeSales(orders, now);
   const back = summarizeRefunds(refunds, now, 30);
@@ -21,10 +21,9 @@ export function SalesPanel({ orders, lines, refunds, alerts, now, days = 14 }: {
         <div className="adm-kpi"><span>Last 7 days</span><strong>{formatUsd(s.days7.cents)}</strong><small>{s.days7.orders} {s.days7.orders === 1 ? "order" : "orders"}</small></div>
         <div className="adm-kpi"><span>Last 30 days</span><strong>{formatUsd(s.days30.cents)}</strong><small>{s.days30.orders} {s.days30.orders === 1 ? "order" : "orders"}</small></div>
         <div className="adm-kpi"><span>Average order</span><strong>{formatUsd(s.avgOrderCents)}</strong><small>last 30 days</small></div>
-        <div className="adm-kpi"><span>Refunded</span><strong>{formatUsd(back.cents)}</strong><small>{back.count} {back.count === 1 ? "refund" : "refunds"}, last 30 days</small></div>
-        <div className="adm-kpi"><span>Net sales</span><strong>{formatUsd(s.days30.cents - back.cents)}</strong><small>after refunds, last 30 days</small></div>
+        <div className="adm-kpi"><span>Refunded</span><strong>{formatUsd(back.cents)}</strong><small>{back.count} {back.count === 1 ? "refund" : "refunds"}, last 30 days; already taken off sales</small></div>
       </div>
-      <h2>What customers paid (last 30 days, before refunds)</h2>
+      <h2>What customers paid (last 30 days, after refunds)</h2>
       <div className="adm-kpis">
         <div className="adm-kpi"><span>For products</span><strong>{formatUsd(got.items)}</strong><small>items only</small></div>
         <div className="adm-kpi"><span>For shipping</span><strong>{formatUsd(got.shipping)}</strong><small>what you charged, not FedEx&apos;s bill</small></div>
