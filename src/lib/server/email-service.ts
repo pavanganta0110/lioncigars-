@@ -1,10 +1,12 @@
 import "server-only";
 import { after } from "next/server";
 import { stockState } from "@/lib/domain/inventory";
+import { BRAND_TILES } from "@/lib/brandTiles";
+import { contactFromEnv } from "@/lib/legal-content";
 import { parseList, recipientAllowed, selectEmail, type EmailMode } from "@/lib/email/gate";
 import { MockEmailProvider } from "@/lib/email/mock";
 import { fromAddressOk, ResendEmailProvider } from "@/lib/email/resend";
-import { renderEmail, type AdminOrderPayload, type OrderPayload, type ShippedPayload } from "@/lib/email/templates";
+import { renderEmail, type AdminOrderPayload, type OrderLine, type OrderPayload, type ShippedPayload } from "@/lib/email/templates";
 import { UnavailableEmailProvider, type EmailKind, type EmailProvider } from "@/lib/email/types";
 import { serviceClient } from "./db";
 
@@ -59,7 +61,7 @@ export async function processOutbox(limit = 20): Promise<OutboxResult> {
     const finish = (outcome: string, id?: string, err?: string) => db.rpc("finish_email", { p_id: row.id, p_outcome: outcome, p_provider: setup.name, p_provider_id: id ?? null, p_error: err ?? null });
     if (!recipientAllowed(setup.mode, row.to_email, setup.allowlist)) { await finish("skipped", undefined, "sandbox_recipient_not_allowed"); out.skipped++; continue; }
     const r = renderEmail(row.kind, row.payload);
-    const res = await setup.provider.send({ to: row.to_email, subject: r.subject, html: r.html, text: r.text, idempotencyKey: row.dedupe_key });
+    const res = await setup.provider.send({ to: row.to_email, subject: r.subject, html: r.html, text: r.text, idempotencyKey: row.dedupe_key, replyTo: row.kind.startsWith("admin_") ? undefined : helpAddress() });
     if (res.ok) { await finish("sent", res.id); out.sent++; }
     else if (res.retryable) { await finish("retry", undefined, res.code); out.retry++; }
     else { await finish("dead", undefined, res.code); out.dead++; }
@@ -80,9 +82,25 @@ async function loadOrder(orderId: string): Promise<OrderRow | null> {
     .eq("id", orderId).maybeSingle();
   return (data as unknown as OrderRow) ?? null;
 }
-const orderPayload = (o: OrderRow, siteUrl?: string): OrderPayload => ({
+type ProductRow = { id: string; brands: { name: string; slug: string } | null; product_images: { path: string; position: number }[] };
+/** Order lines with brand and picture. A separate, forgiving lookup: an email still goes out if it fails. */
+async function orderLines(o: OrderRow): Promise<OrderLine[]> {
+  const byId = new Map<string, ProductRow>();
+  try {
+    const ids = o.order_items.map((i) => i.product_id).filter((x): x is string => !!x);
+    const { data } = ids.length ? await serviceClient().from("products").select("id, brands(name, slug), product_images(path, position)").in("id", ids) : { data: [] };
+    for (const p of (data ?? []) as unknown as ProductRow[]) byId.set(p.id, p);
+  } catch { /* plain lines */ }
+  return o.order_items.map(({ name, quantity, unit_price_cents, product_id }) => {
+    const p = product_id ? byId.get(product_id) : undefined;
+    return { name, quantity, unit_price_cents, brand: p?.brands?.name, brandLogo: p?.brands ? BRAND_TILES[p.brands.slug]?.mark : undefined, image: [...(p?.product_images ?? [])].sort((a, b) => a.position - b.position)[0]?.path };
+  });
+}
+const emailDate = (d = new Date()) => d.toLocaleDateString("en-US", { timeZone: "America/Chicago", year: "numeric", month: "long", day: "numeric" });
+const helpAddress = () => contactFromEnv().email ?? undefined;
+const orderPayload = async (o: OrderRow, siteUrl?: string): Promise<OrderPayload> => ({
   orderId: o.id, number: o.number, name: o.customers?.full_name ?? undefined,
-  items: o.order_items.map(({ name, quantity, unit_price_cents }) => ({ name, quantity, unit_price_cents })),
+  items: await orderLines(o), help: helpAddress(), date: emailDate(),
   subtotal_cents: o.subtotal_cents, shipping_cents: o.shipping_cents, tax_cents: o.tax_cents, total_cents: o.total_cents, address: o.shipping_address ?? {}, siteUrl,
 });
 
@@ -92,7 +110,7 @@ export async function notifyOrderPaid(orderId: string): Promise<void> {
     const setup = emailSetup();
     const o = await loadOrder(orderId);
     if (!o) return;
-    await enqueue("order_confirmation", `order_confirmation:${o.id}`, o.email, orderPayload(o, setup.siteUrl));
+    await enqueue("order_confirmation", `order_confirmation:${o.id}`, o.email, await orderPayload(o, setup.siteUrl));
     const admin: AdminOrderPayload = { orderId: o.id, number: o.number, total_cents: o.total_cents, state: o.shipping_address?.state, items: o.order_items.map(({ name, quantity, unit_price_cents }) => ({ name, quantity, unit_price_cents })), siteUrl: setup.siteUrl };
     for (const to of setup.adminEmails) await enqueue("admin_new_order", `admin_new_order:${o.id}:${to}`, to, admin);
     const ids = o.order_items.map((i) => i.product_id).filter((x): x is string => !!x);
@@ -114,8 +132,19 @@ export async function notifyShipped(orderId: string, tracking: string): Promise<
     const setup = emailSetup();
     const o = await loadOrder(orderId);
     if (!o) return;
-    const payload: ShippedPayload = { ...orderPayload(o, setup.siteUrl), tracking, service: o.shipping_service ?? undefined };
+    const payload: ShippedPayload = { ...(await orderPayload(o, setup.siteUrl)), tracking, service: o.shipping_service ?? undefined };
     await enqueue("order_shipped", `order_shipped:${o.id}:${tracking}`, o.email, payload);
+  } catch { /* best effort */ }
+  sendSoon();
+}
+
+export async function notifyDelivered(orderId: string, tracking: string): Promise<void> {
+  try {
+    const setup = emailSetup();
+    const o = await loadOrder(orderId);
+    if (!o) return;
+    const payload: ShippedPayload = { ...(await orderPayload(o, setup.siteUrl)), tracking, service: o.shipping_service ?? undefined };
+    await enqueue("order_delivered", `order_delivered:${o.id}:${tracking}`, o.email, payload);
   } catch { /* best effort */ }
   sendSoon();
 }
@@ -124,7 +153,7 @@ export async function notifyRefund(orderId: string, refundId: string, amountCent
   try {
     const o = await loadOrder(orderId);
     if (!o) return;
-    await enqueue("refund_issued", `refund_issued:${refundId}`, o.email, { orderId: o.id, number: o.number, name: o.customers?.full_name ?? undefined, amount_cents: amountCents, fully, siteUrl: emailSetup().siteUrl });
+    await enqueue("refund_issued", `refund_issued:${refundId}`, o.email, { orderId: o.id, number: o.number, name: o.customers?.full_name ?? undefined, amount_cents: amountCents, fully, siteUrl: emailSetup().siteUrl, items: await orderLines(o), total_cents: o.total_cents, date: emailDate(), help: helpAddress() });
   } catch { /* best effort */ }
   sendSoon();
 }

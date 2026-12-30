@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Emails" };
 
 const KIND: Record<string, string> = {
-  order_confirmation: "Order confirmation", order_shipped: "Shipped + tracking", refund_issued: "Refund", admin_new_order: "Staff: new order",
+  order_confirmation: "Order confirmation", order_shipped: "Shipped + tracking", order_delivered: "Delivered", refund_issued: "Refund", admin_new_order: "Staff: new order",
   admin_low_stock: "Staff: low stock", admin_needs_review: "Staff: needs review", admin_test: "Test",
 };
 const PILL: Record<string, string> = { sent: "", queued: "amber", sending: "amber", failed: "amber", skipped: "amber", dead: "warn" };

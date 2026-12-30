@@ -1,7 +1,9 @@
 import "server-only";
 import { FedExClient, fetchTransport } from "@/lib/shipping/fedex/client";
 import { fedexConfigFromEnv, isConfigured } from "@/lib/shipping/fedex/config";
+import { isDelivered } from "@/lib/shipping/fedex/tracking";
 import { serviceClient } from "./db";
+import { notifyDelivered } from "./email-service";
 import { auditAdmin } from "./staff";
 
 const BATCH = 40;
@@ -33,6 +35,7 @@ export async function refreshTracking(opts: { orderId?: string } = {}): Promise<
       const s = await client.track(o.tracking_number as string);
       await db.from("orders").update({ carrier_status_code: s.code, carrier_status_text: s.text, carrier_status_checked_at: new Date().toISOString() }).eq("id", o.id);
       if (s.text !== o.carrier_status_text) { updated++; await auditAdmin("system", "tracking.status_changed", "orders", o.id, { number: o.number, code: s.code }); }
+      if (isDelivered(s) && o.carrier_status_code !== "DL") await notifyDelivered(o.id as string, o.tracking_number as string);
     } catch { /* unavailable: leave the order as is */ }
   }
   return { checked: (data ?? []).length, updated };

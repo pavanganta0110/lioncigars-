@@ -2,21 +2,23 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { z } from "zod";
+import { contactFromEnv } from "@/lib/legal-content";
 import { enqueue, processOutbox } from "@/lib/server/email-service";
 import { serviceClient } from "@/lib/server/db";
 import { auditAdmin, requireStaff } from "@/lib/server/staff";
 
 const SITE = (process.env.COMPADRES_SITE_URL ?? "").trim().replace(/\/+$/, "") || undefined;
-const ITEMS = [{ name: "Sample cigar box (test)", quantity: 1, unit_price_cents: 21999 }];
+const ITEMS = [{ name: "Sample cigar box (test)", quantity: 1, unit_price_cents: 21999, brand: "Compadres Cigars", brandLogo: "/images/compadres-crest.png", image: "/images/compadres-cigarillo-cherry-black.jpg" }];
 const ADDRESS = { recipient: "Test Customer", line1: "123 Sample St", city: "Kansas City", state: "MO", postal_code: "64111" };
-const ORDER = { orderId: "00000000-0000-0000-0000-000000000000", number: 0, name: "Test Customer", items: ITEMS, subtotal_cents: 21999, shipping_cents: 3553, tax_cents: 1857, total_cents: 27409, address: ADDRESS, siteUrl: SITE };
+const ORDER = { orderId: "00000000-0000-0000-0000-000000000000", number: 0, name: "Test Customer", items: ITEMS, subtotal_cents: 21999, shipping_cents: 3553, tax_cents: 1857, total_cents: 27409, address: ADDRESS, siteUrl: SITE, help: contactFromEnv().email ?? undefined };
 
 /** Sample data for each email type. Everything here is made up: no real order or customer is touched. */
 const SAMPLES = {
   admin_test: (by: string) => ({ sentBy: by }),
   order_confirmation: () => ORDER,
   order_shipped: () => ({ ...ORDER, tracking: "123456789012", service: "FedEx Home Delivery" }),
-  refund_issued: () => ({ orderId: ORDER.orderId, number: 0, name: "Test Customer", amount_cents: 27409, fully: true, siteUrl: SITE }),
+  order_delivered: () => ({ ...ORDER, tracking: "123456789012" }),
+  refund_issued: () => ({ orderId: ORDER.orderId, number: 0, name: "Test Customer", amount_cents: 27409, total_cents: 27409, fully: true, items: ITEMS, help: ORDER.help, siteUrl: SITE }),
   admin_new_order: () => ({ orderId: ORDER.orderId, number: 0, total_cents: 27409, state: "MO", items: ITEMS, siteUrl: SITE }),
   admin_low_stock: () => ({ name: "Sample cigar box (test)", sku: "TEST-SKU", stock: 2, threshold: 5, state: "low" as const, siteUrl: SITE }),
   admin_needs_review: () => ({ what: "This is a test of the needs-review email", siteUrl: SITE }),

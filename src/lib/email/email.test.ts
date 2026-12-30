@@ -88,6 +88,19 @@ describe("templates", () => {
     expect(r.html).toContain("fedextrack");
     expect(renderEmail("admin_new_order", { orderId: "x", number: 1, total_cents: 100, items: [], siteUrl: "javascript:alert(1)" }).html).not.toContain("javascript:");
   });
+  it("customer emails show the logo, brand, pictures and where to ask for help", () => {
+    const p = { ...order, siteUrl: "https://shop.example.com", help: "sales@example.com", items: [{ name: "Box", quantity: 1, unit_price_cents: 500, brand: "Ruff Ryders", brandLogo: "/images/r.jpg", image: "/images/box.jpg" }] };
+    for (const kind of ["order_confirmation", "order_shipped", "order_delivered", "refund_issued"] as const) {
+      const r = renderEmail(kind, { ...p, tracking: "794600000000", amount_cents: 500, fully: true });
+      for (const s of ["/images/lion-seal.png", "https://shop.example.com/images/r.jpg", "https://shop.example.com/images/box.jpg", "Ruff Ryders", "mailto:sales@example.com"]) expect(r.html).toContain(s);
+    }
+    expect(renderEmail("order_delivered", { ...p, tracking: "794600000000" }).subject).toBe("Your Lion Cigars order #1042 was delivered");
+    expect(renderEmail("order_confirmation", { ...p, items: [{ ...p.items[0], image: "javascript:alert(1)" }] }).html).not.toContain("javascript:");
+  });
+  it("the invoice gives the change window and links the policies", () => {
+    const r = renderEmail("order_confirmation", { ...order, siteUrl: "https://shop.example.com", help: "sales@example.com" });
+    for (const s of ["within 4 hours", "https://shop.example.com/legal/terms", "https://shop.example.com/legal/privacy", "https://shop.example.com/legal/returns"]) { expect(r.text).toContain(s); expect(r.html).toContain(s); }
+  });
   it("refund, admin and low-stock emails say what happened", () => {
     expect(renderEmail("refund_issued", { orderId: "x", number: 7, amount_cents: 500, fully: false }).text).toContain("partial refund of $5.00");
     expect(renderEmail("admin_low_stock", { name: "Plug", sku: "P1", stock: 0, threshold: 5, state: "out" }).subject).toBe("OUT OF STOCK: Plug");

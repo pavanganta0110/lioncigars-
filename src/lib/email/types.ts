@@ -1,5 +1,5 @@
 /** Email providers sit behind this interface. Relative imports only. */
-export type EmailKind = "order_confirmation" | "order_shipped" | "refund_issued" | "admin_new_order" | "admin_low_stock" | "admin_needs_review" | "admin_test";
+export type EmailKind = "order_confirmation" | "order_shipped" | "order_delivered" | "refund_issued" | "admin_new_order" | "admin_low_stock" | "admin_needs_review" | "admin_test";
 
 export type OutgoingEmail = { to: string; subject: string; html: string; text: string; idempotencyKey: string; replyTo?: string };
 /** retryable: a later attempt may succeed (network, 429, 5xx). Not retryable: bad address, rejected content, bad key. */
