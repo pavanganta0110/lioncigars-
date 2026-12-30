@@ -41,6 +41,11 @@ const totalsHtml = (p: OrderPayload) => `<p style="font-size:14px;line-height:1.
 const totalsText = (p: OrderPayload) => `Subtotal: ${formatUsd(p.subtotal_cents)}\nShipping (adult signature): ${formatUsd(p.shipping_cents)}\nEstimated sales tax: ${formatUsd(p.tax_cents)}\nTotal: ${formatUsd(p.total_cents)}`;
 const SIGNATURE = "An adult 21 or older must be present with a valid photo ID to sign for this delivery.";
 const link = (url: string | null, label: string) => (url ? `<p><a href="${esc(url)}" style="color:#7a4f0c">${esc(label)}</a></p>` : "");
+/** Order confirmation only: the window for changes, and the policies that apply to the purchase. */
+const CHANGE_HOURS = 4;
+const changeLine = (help: string, number: number) => `Need to change something, like the delivery address? Email ${help} with order #${number} within ${CHANGE_HOURS} hours of ordering.`;
+const POLICIES = [["terms", "Terms of Sale"], ["privacy", "Privacy Policy"], ["returns", "Returns Policy"]] as const;
+const policies = (siteUrl: string | undefined) => POLICIES.flatMap(([slug, label]) => { const url = at(siteUrl, `/legal/${slug}`); return url ? [{ url, label }] : []; });
 const helpText = (help: string | undefined, number: number) => (help ? `\nQuestions or a refund request? Email ${help} with order #${number}.\n` : "");
 const helpHtml = (help: string | undefined, number: number) => (help ? `<p style="font-size:14px">Questions or a refund request? Email <a href="mailto:${esc(help)}?subject=${encodeURIComponent(`Order #${number}`)}" style="color:#7a4f0c">${esc(help)}</a> with order #${number}.</p>` : "");
 const at = (siteUrl: string | undefined, path: string) => safeUrl(siteUrl ? `${siteUrl.replace(/\/+$/, "")}${path}` : null);
@@ -52,8 +57,8 @@ export function renderEmail(kind: EmailKind, payload: unknown): Rendered {
       const url = at(p.siteUrl, `/order/${p.orderId}`);
       return {
         subject: `Your Lion Cigars order #${p.number} is confirmed`,
-        text: `Thank you${p.name ? `, ${p.name}` : ""}! We received your payment for order #${p.number}${p.date ? ` on ${p.date}` : ""}.\n\nReceipt\n${linesText(p.items)}\n\n${totalsText(p)}\n\nShip to:\n${addrLines(p.address).map((l) => `  ${l}`).join("\n")}\n\n${SIGNATURE}\nWe will email you again with a FedEx tracking number when your order ships.${url ? `\n\nView your order: ${url}` : ""}\n${helpText(p.help, p.number)}`,
-        html: shell(p.siteUrl, `Thank you${p.name ? `, ${p.name}` : ""}! Order #${p.number} is confirmed`, `<p>We received your payment. This is your receipt${p.date ? `, dated ${esc(p.date)}` : ""}.</p>${linesHtml(p.siteUrl, p.items)}${totalsHtml(p)}<p style="font-size:14px"><strong>Ship to</strong><br>${addrLines(p.address).map(esc).join("<br>")}</p><p style="font-size:14px">${esc(SIGNATURE)}</p><p style="font-size:14px">We will email you again with a FedEx tracking number when your order ships.</p>${link(url, "View your order")}${helpHtml(p.help, p.number)}`),
+        text: `Thank you${p.name ? `, ${p.name}` : ""}! We received your payment for order #${p.number}${p.date ? ` on ${p.date}` : ""}.\n\nReceipt\n${linesText(p.items)}\n\n${totalsText(p)}\n\nShip to:\n${addrLines(p.address).map((l) => `  ${l}`).join("\n")}\n\n${SIGNATURE}\nWe will email you again with a FedEx tracking number when your order ships.${url ? `\n\nView your order: ${url}` : ""}\n${p.help ? `\n${changeLine(p.help, p.number)}\n` : ""}${helpText(p.help, p.number)}${policies(p.siteUrl).map((l) => `\n${l.label}: ${l.url}`).join("")}\n`,
+        html: shell(p.siteUrl, `Thank you${p.name ? `, ${p.name}` : ""}! Order #${p.number} is confirmed`, `<p>We received your payment. This is your receipt${p.date ? `, dated ${esc(p.date)}` : ""}.</p>${linesHtml(p.siteUrl, p.items)}${totalsHtml(p)}<p style="font-size:14px"><strong>Ship to</strong><br>${addrLines(p.address).map(esc).join("<br>")}</p><p style="font-size:14px">${esc(SIGNATURE)}</p><p style="font-size:14px">We will email you again with a FedEx tracking number when your order ships.</p>${link(url, "View your order")}${p.help ? `<p style="font-size:14px"><strong>${esc(changeLine(p.help, p.number))}</strong></p>` : ""}${helpHtml(p.help, p.number)}<p style="font-size:12px;color:#5f554b">${policies(p.siteUrl).map((l) => `<a href="${esc(l.url)}" style="color:#7a4f0c">${esc(l.label)}</a>`).join(" &middot; ")}</p>`),
       };
     }
     case "order_shipped": {
