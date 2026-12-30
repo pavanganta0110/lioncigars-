@@ -24,7 +24,7 @@ export function SalesPanel({ orders, lines, refunds, alerts, now, days = 14 }: {
         <div className="adm-kpi"><span>Refunded</span><strong>{formatUsd(back.cents)}</strong><small>{back.count} {back.count === 1 ? "refund" : "refunds"}, last 30 days</small></div>
         <div className="adm-kpi"><span>Net sales</span><strong>{formatUsd(s.days30.cents - back.cents)}</strong><small>after refunds, last 30 days</small></div>
       </div>
-      <h3>What customers paid (last 30 days, before refunds)</h3>
+      <h2>What customers paid (last 30 days, before refunds)</h2>
       <div className="adm-kpis">
         <div className="adm-kpi"><span>For products</span><strong>{formatUsd(got.items)}</strong><small>items only</small></div>
         <div className="adm-kpi"><span>For shipping</span><strong>{formatUsd(got.shipping)}</strong><small>what you charged, not FedEx&apos;s bill</small></div>
