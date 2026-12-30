@@ -121,7 +121,7 @@ test("recording tracking emails the customer the FedEx number; a refund emails t
   await expect(admin.getByText("Refund issued.")).toBeVisible();
   const { data: rf } = await db().from("email_outbox").select("kind, to_email, subject").eq("kind", "refund_issued").eq("to_email", email);
   expect(rf).toHaveLength(1);
-  expect(rf![0].subject).toMatch(/Refund issued for order #\d+/);
+  expect(rf![0].subject).toMatch(/Refund receipt for order #\d+/);
 });
 
 test("marketing consent is stored only when ticked; every buyer's email is stored; the CSV export is staff-restricted", async ({ page, browser }) => {
