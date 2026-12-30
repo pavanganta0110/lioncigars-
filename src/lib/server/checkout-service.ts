@@ -5,6 +5,7 @@ import { evaluateCheckout, type CheckoutFailure } from "@/lib/domain/checkout";
 import { cartFingerprint } from "@/lib/domain/fingerprint";
 import { buildComplianceSnapshot, COMPLIANCE_SNAPSHOT_VERSION } from "@/lib/domain/snapshot";
 import { redact } from "@/lib/domain/audit";
+import { decideOrderKey, type ExistingOrder } from "@/lib/domain/order-key";
 import type { RestrictionStatus } from "@/lib/domain/restrictions";
 import type { TaxRateRow } from "@/lib/domain/tax";
 import { readCart, resolveLines } from "./cart-store";
@@ -47,6 +48,18 @@ async function audit(action: string, detail: Record<string, unknown>) {
   await serviceClient().from("audit_log").insert({ actor: "system", action, entity: "checkout", detail: redact(detail) as object });
 }
 
+async function findOrderByKey(key: string): Promise<ExistingOrder | null> {
+  const { data, error } = await serviceClient().from("orders").select("id, status, email, total_cents, created_at, shipping_address").eq("idempotency_key", key).maybeSingle();
+  if (error) throw error;
+  return (data as ExistingOrder | null) ?? null;
+}
+
+/** Consent is recorded when the customer ticks the box; ticking never needs a successful payment. We never un-subscribe here. */
+async function recordConsent(input: z.infer<typeof CheckoutForm>) {
+  if (input.marketingOptIn !== "yes") return;
+  await serviceClient().from("customers").update({ marketing_opt_in: true, marketing_opt_in_at: new Date().toISOString(), marketing_opt_in_source: "checkout", marketing_opt_out_at: null }).eq("email", input.email).eq("marketing_opt_in", false);
+}
+
 export type PlaceResult = { ok: true; orderId: string; payment: PayResult } | { ok: false; code: string; step?: string };
 
 /**
@@ -75,11 +88,20 @@ export async function placeOrder(input: z.infer<typeof CheckoutForm>, attested: 
   });
   const snapshot = buildComplianceSnapshot({ now, country: "US", state: input.state, postalCode: input.postalCode, age: result.age, service: result.shipping.service, tax: result.tax });
 
+  const address = { recipient: input.fullName, phone: input.phone, line1: input.line1, line2: input.line2, city: input.city, state: input.state, postal_code: input.postalCode, country: "US" };
+  const decision = await decideOrderKey(leaseKey, findOrderByKey, { email: input.email, totalCents: result.subtotalCents + result.shipping.cents + result.tax.tax_cents, address }, now.getTime());
+  if (decision.kind === "duplicate") return { ok: false, code: "duplicate_order", step: "order_creation" };
+  if (decision.kind === "reuse") {
+    // The unpaid order from the earlier try: charge that one, so stock is not taken twice.
+    await recordConsent(input);
+    return { ok: true, orderId: decision.orderId, payment: await payOrder(decision.orderId, input.paymentToken) };
+  }
+
   const { data, error } = await serviceClient().rpc("create_checkout_order", {
     p: {
-      email: input.email, full_name: input.fullName, lease_key: leaseKey,
+      email: input.email, full_name: input.fullName, lease_key: decision.key,
       items: lines.map((l) => ({ product_id: l.productId, quantity: l.quantity })),
-      address: { recipient: input.fullName, phone: input.phone, line1: input.line1, line2: input.line2, city: input.city, state: input.state, postal_code: input.postalCode, country: "US" },
+      address,
       shipping: { service: result.shipping.service, cents: result.shipping.cents },
       expected_subtotal_cents: result.subtotalCents, expected_tax_cents: result.tax.tax_cents,
       tax_snapshot: result.tax, compliance_snapshot: snapshot, compliance_snapshot_version: COMPLIANCE_SNAPSHOT_VERSION,
@@ -92,10 +114,7 @@ export async function placeOrder(input: z.infer<typeof CheckoutForm>, attested: 
     await audit("checkout.blocked", { step: "order_creation", code: r.code, state: input.state });
     return { ok: false, code: r.code ?? "unexpected", step: "order_creation" };
   }
-  if (input.marketingOptIn === "yes") {
-    // Consent is recorded when the customer ticks the box; ticking never needs a successful payment. We never un-subscribe here.
-    await serviceClient().from("customers").update({ marketing_opt_in: true, marketing_opt_in_at: new Date().toISOString(), marketing_opt_in_source: "checkout", marketing_opt_out_at: null }).eq("email", input.email).eq("marketing_opt_in", false);
-  }
+  await recordConsent(input);
   // The order exists (pending) and every check passed. payOrder re-runs the checks, then charges. A failed payment
   // leaves the order pending so the customer can retry on the order page.
   const payment = await payOrder(r.order_id!, input.paymentToken);
