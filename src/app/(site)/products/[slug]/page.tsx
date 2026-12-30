@@ -1,3 +1,4 @@
+import { AddToCartButton } from "@/components/AddToCartButton";
 import { BRAND_TILES } from "@/lib/brandTiles";
 import { ProductGallery } from "@/components/ProductGallery";
 import Link from "next/link";
@@ -38,7 +39,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         {product.stock > 0 ? (
           <form action={addToCartAction}>
             <input type="hidden" name="productId" value={product.id} />
-            <button className="btn" type="submit">Add to Cart</button>
+            <AddToCartButton />
           </form>
         ) : (
           <button className="btn" type="button" disabled aria-disabled="true">Sold out</button>
