@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { formatUsd } from "@/lib/domain/money";
 import type { StockAlert } from "@/lib/domain/inventory";
-import { dailySeries, summarizeRefunds, summarizeSales, topProducts, type SalesLine, type SalesOrder } from "@/lib/domain/sales";
+import { dailySeries, summarizeCollected, summarizeRefunds, summarizeSales, topProducts, type SalesLine, type SalesOrder } from "@/lib/domain/sales";
 
 const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
@@ -9,6 +9,7 @@ const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateStrin
 export function SalesPanel({ orders, lines, refunds, alerts, now, days = 14 }: { orders: SalesOrder[]; lines: SalesLine[]; refunds: { amount_cents: number; created_at: string }[]; alerts: StockAlert[]; now: Date; days?: number }) {
   const s = summarizeSales(orders, now);
   const back = summarizeRefunds(refunds, now, 30);
+  const got = summarizeCollected(orders, now, 30);
   const series = dailySeries(orders, now, days);
   const top = topProducts(lines, now, 30, 5);
   const max = Math.max(1, ...series.map((d) => d.cents));
@@ -22,6 +23,12 @@ export function SalesPanel({ orders, lines, refunds, alerts, now, days = 14 }: {
         <div className="adm-kpi"><span>Average order</span><strong>{formatUsd(s.avgOrderCents)}</strong><small>last 30 days</small></div>
         <div className="adm-kpi"><span>Refunded</span><strong>{formatUsd(back.cents)}</strong><small>{back.count} {back.count === 1 ? "refund" : "refunds"}, last 30 days</small></div>
         <div className="adm-kpi"><span>Net sales</span><strong>{formatUsd(s.days30.cents - back.cents)}</strong><small>after refunds, last 30 days</small></div>
+      </div>
+      <h3>What customers paid (last 30 days, before refunds)</h3>
+      <div className="adm-kpis">
+        <div className="adm-kpi"><span>For products</span><strong>{formatUsd(got.items)}</strong><small>items only</small></div>
+        <div className="adm-kpi"><span>For shipping</span><strong>{formatUsd(got.shipping)}</strong><small>what you charged, not FedEx&apos;s bill</small></div>
+        <div className="adm-kpi"><span>For sales tax</span><strong>{formatUsd(got.tax)}</strong><small>estimate</small></div>
       </div>
       <div className="adm-split">
         <section className="adm-panel" aria-labelledby="sales-chart">
