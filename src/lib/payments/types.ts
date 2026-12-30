@@ -7,7 +7,11 @@ export type PaymentMode = "mock" | "sandbox" | "live";
 
 export type PaymentFailureCode = "declined" | "invalid_token" | "provider_error" | "unavailable";
 /** `message` is safe to show customers and staff. It never contains processor payloads or secrets. */
-export type PaymentFailure = { ok: false; code: PaymentFailureCode; message: string; providerCode?: string };
+export type PaymentFailure = {
+  ok: false; code: PaymentFailureCode; message: string; providerCode?: string;
+  /** The processor's own short reason, scrubbed. For the staff audit log only: never show it to a customer. */
+  staffReason?: string;
+};
 
 export type AuthorizeRequest = { amountCents: number; token: string; idempotencyKey: string; description?: string; postalCode?: string };
 export type AuthorizeResult = { ok: true; reference: string; amountCents: number } | PaymentFailure;

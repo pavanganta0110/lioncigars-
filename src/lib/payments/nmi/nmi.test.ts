@@ -76,8 +76,16 @@ describe("nmi payments", () => {
     for (const [res, code] of cases) {
       const r = await provider(fake(res)).authorize({ amountCents: 100, token: TOKEN, idempotencyKey: "p" });
       expect(r).toMatchObject({ ok: false, code });
-      expect(JSON.stringify(r)).not.toMatch(/Authentication|DECLINE|does not exist/);
+      expect(r.ok ? "" : r.message).not.toMatch(/Authentication|DECLINE|does not exist/);
     }
+  });
+  it("keeps a scrubbed processor reason for staff", async () => {
+    const text = encodeURIComponent("Authentication Failed REFID:123456789 key Q1w2E3r4T5y6U7i8 card 4111111111111111");
+    const r = await provider(fake(`response=3&responsetext=${text}&response_code=300`)).authorize({ amountCents: 100, token: TOKEN, idempotencyKey: "p" });
+    expect(r).toMatchObject({ ok: false, providerCode: "300" });
+    const reason = r.ok ? "" : (r.staffReason ?? "");
+    expect(reason).toContain("Authentication Failed");
+    expect(reason).not.toMatch(/123456789|Q1w2E3r4|4111/);
   });
   const refund = { reference: "111", amountCents: 2500, idempotencyKey: "r" };
   it("refunds a settled charge", async () => {

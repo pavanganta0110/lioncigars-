@@ -20,11 +20,17 @@ const FAIL = {
 const failure = (k: keyof typeof FAIL, providerCode?: string): PaymentFailure => ({ ok: false, ...FAIL[k], ...(providerCode ? { providerCode } : {}) });
 const safeCode = (v: string | null) => (v && /^[\w.-]{1,40}$/.test(v) ? v : undefined);
 
+/** Plain words only: anything long with a digit in it (card, key, token, reference) is masked. */
+const scrub = (text: string | null) => (text ?? "")
+  .replace(/[^\w .,:;()'\/-]/g, " ")
+  .replace(/(?=[\w-]*\d)[\w-]{6,}|\w{20,}/g, "***")
+  .replace(/\s+/g, " ").trim().slice(0, 160);
+
 type Outcome = { ok: true; reference: string } | { ok: false; failure: PaymentFailure };
 
 /**
  * NMI Payment API (form-encoded request, query-string response) with Collect.js tokens. Processor error text is never
- * copied into messages, only a sanitized code.
+ * copied into customer messages; a scrubbed copy goes to the staff audit log.
  * NOTE: shapes follow NMI's public documentation and are covered by fake-transport tests; they have NOT been
  * exercised against NMI's sandbox from this codebase yet.
  */
@@ -45,16 +51,18 @@ export class NmiProvider implements PaymentProvider {
 
   private async transact(fields: Record<string, string>): Promise<Outcome> {
     const text = await this.post("transact.php", fields);
-    if (text === null) return { ok: false, failure: failure("provider_error") };
+    if (text === null) return { ok: false, failure: { ...failure("provider_error"), staffReason: "No answer from NMI" } };
     const r = new URLSearchParams(text.trim());
     const response = r.get("response");
     const id = r.get("transactionid") ?? "";
     if (response === "1" && /^\d+$/.test(id) && id !== "0") return { ok: true, reference: id };
     const code = safeCode(r.get("response_code"));
-    if (response === "2") return { ok: false, failure: failure("declined", code) };
+    const reason = scrub(r.get("responsetext"));
+    const why = (f: PaymentFailure) => ({ ok: false as const, failure: reason ? { ...f, staffReason: reason } : f });
+    if (response === "2") return why(failure("declined", code));
     // An expired or already-used payment token comes back as an error that names the token.
-    if (/payment[ _]?token/i.test(r.get("responsetext") ?? "")) return { ok: false, failure: failure("invalid_token", code) };
-    return { ok: false, failure: failure("provider_error", code) };
+    if (/payment[ _]?token/i.test(r.get("responsetext") ?? "")) return why(failure("invalid_token", code));
+    return why(failure("provider_error", code));
   }
 
   async authorize(r: AuthorizeRequest): Promise<AuthorizeResult> {
