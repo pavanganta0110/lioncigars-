@@ -14,6 +14,12 @@ export async function auditPayment(action: string, orderId: string | null, detai
   await serviceClient().from("audit_log").insert({ actor, action, entity: orderId ? "orders" : "payments", entity_id: orderId, detail: redact(detail) as object }).then(() => undefined, () => undefined);
 }
 
+/** The buyer's details as entered at checkout. */
+function billingContact(o: OrderForPayment) {
+  const a = (o.shipping_address ?? {}) as Partial<Record<"recipient" | "phone" | "line1" | "line2" | "city" | "state" | "country", string>>;
+  return { name: a.recipient, email: o.email, phone: a.phone, line1: a.line1, line2: a.line2, city: a.city, state: a.state, country: a.country };
+}
+
 /** Replays the age verification recorded when the order was created (it must still be unexpired at charge time). */
 class StoredAgeProvider implements AgeVerificationProvider {
   readonly name = "stored";
@@ -26,7 +32,7 @@ class StoredAgeProvider implements AgeVerificationProvider {
 }
 
 type OrderForPayment = {
-  id: string; status: string; subtotal_cents: number; shipping_cents: number; tax_cents: number; total_cents: number; shipping_service: string | null;
+  id: string; status: string; email: string; subtotal_cents: number; shipping_cents: number; tax_cents: number; total_cents: number; shipping_service: string | null;
   shipping_address: { state?: string; postal_code?: string } | null;
   order_items: { product_id: string | null; sku: string; name: string; quantity: number; unit_price_cents: number }[];
   age_verifications: { provider: string; reference: string | null; status: string; verified_at: string | null; expires_at: string | null }[];
@@ -72,7 +78,7 @@ export async function payOrder(orderId: string, token: unknown): Promise<PayResu
   if (!isAcceptableToken(token)) { await auditPayment("payment.rejected_token", orderId, {}); return { ok: false, code: "invalid_payment_token" }; }
 
   const { data: order } = await db.from("orders")
-    .select("id, status, subtotal_cents, shipping_cents, tax_cents, total_cents, shipping_service, shipping_address, order_items(product_id, sku, name, quantity, unit_price_cents), age_verifications(provider, reference, status, verified_at, expires_at)")
+    .select("id, status, email, subtotal_cents, shipping_cents, tax_cents, total_cents, shipping_service, shipping_address, order_items(product_id, sku, name, quantity, unit_price_cents), age_verifications(provider, reference, status, verified_at, expires_at)")
     .eq("id", orderId).maybeSingle();
   if (!order) return { ok: false, code: "order_not_found" };
   const o = order as unknown as OrderForPayment;
@@ -92,7 +98,7 @@ export async function payOrder(orderId: string, token: unknown): Promise<PayResu
   const setState = (patch: Record<string, unknown>) => db.from("payments").update(patch).eq("id", paymentId).then((r) => r, (e) => ({ error: e }));
   const meta = { paymentId, attempt: b.attempt, provider: setup.name, mode: setup.paymentMode, amountCents: o.total_cents };
 
-  const auth = await setup.provider.authorize({ amountCents: o.total_cents, token, idempotencyKey: paymentId, description: "Lion Cigars order", postalCode: o.shipping_address?.postal_code });
+  const auth = await setup.provider.authorize({ amountCents: o.total_cents, token, idempotencyKey: paymentId, description: "Lion Cigars order", postalCode: o.shipping_address?.postal_code, billing: billingContact(o) });
   if (!auth.ok) {
     await setState({ status: auth.code === "declined" ? "declined" : "failed", decline_code: (auth.providerCode ?? auth.code).slice(0, 80) });
     await auditPayment(auth.code === "declined" ? "payment.declined" : "payment.authorize_failed", orderId, { ...meta, code: auth.code, providerCode: auth.providerCode, reason: auth.staffReason });

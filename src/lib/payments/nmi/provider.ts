@@ -3,7 +3,7 @@ import { nmiApiBase, type NmiConfig } from "./config";
 import { decodeNmiToken } from "./token";
 import type { Transport } from "../quickbooks/transport";
 import type {
-  AuthorizeRequest, AuthorizeResult, CaptureRequest, CaptureResult, PaymentEvent, PaymentFailure, PaymentProvider,
+  AuthorizeRequest, BillingContact, AuthorizeResult, CaptureRequest, CaptureResult, PaymentEvent, PaymentFailure, PaymentProvider,
   RefundRequest, RefundResult, VoidRequest, VoidResult, WebhookVerification,
 } from "../types";
 
@@ -25,6 +25,16 @@ const scrub = (text: string | null) => (text ?? "")
   .replace(/[^\w .,:;()'\/-]/g, " ")
   .replace(/(?=[\w-]*\d)[\w-]{6,}|\w{20,}/g, "***")
   .replace(/\s+/g, " ").trim().slice(0, 160);
+
+/** NMI's field names; empty values are left out. */
+function billingFields(b: BillingContact = {}): Record<string, string> {
+  const [first = "", ...rest] = (b.name ?? "").trim().split(/\s+/);
+  const all = {
+    first_name: first, last_name: rest.join(" ") || first, email: b.email, phone: b.phone,
+    address1: b.line1, address2: b.line2, city: b.city, state: b.state, country: b.country,
+  };
+  return Object.fromEntries(Object.entries(all).flatMap(([k, v]) => (v?.trim() ? [[k, v.trim().slice(0, 100)]] : [])));
+}
 
 type Outcome = { ok: true; reference: string } | { ok: false; failure: PaymentFailure };
 
@@ -72,6 +82,7 @@ export class NmiProvider implements PaymentProvider {
       type: "auth", amount: dollars(r.amountCents), payment_token: token, orderid: r.idempotencyKey,
       ...(r.description ? { order_description: r.description.slice(0, 255) } : {}),
       ...(r.postalCode ? { zip: r.postalCode } : {}),
+      ...billingFields(r.billing),
       // Our own one-payment-per-order guard prevents double charges, so NMI's duplicate window is off.
       dup_seconds: "0",
     });

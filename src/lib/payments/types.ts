@@ -13,7 +13,9 @@ export type PaymentFailure = {
   staffReason?: string;
 };
 
-export type AuthorizeRequest = { amountCents: number; token: string; idempotencyKey: string; description?: string; postalCode?: string };
+/** Who is paying. Some processor accounts refuse a charge without a phone number. */
+export type BillingContact = { name?: string; email?: string; phone?: string; line1?: string; line2?: string; city?: string; state?: string; country?: string };
+export type AuthorizeRequest = { amountCents: number; token: string; idempotencyKey: string; description?: string; postalCode?: string; billing?: BillingContact };
 export type AuthorizeResult = { ok: true; reference: string; amountCents: number } | PaymentFailure;
 export type CaptureRequest = { reference: string; amountCents: number; idempotencyKey: string };
 export type CaptureResult = { ok: true; reference: string } | PaymentFailure;
