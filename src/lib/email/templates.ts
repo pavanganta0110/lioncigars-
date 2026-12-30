@@ -16,7 +16,9 @@ export type OrderPayload = {
   help?: string; date?: string;
 };
 export type ShippedPayload = OrderPayload & { tracking: string; service?: string };
-export type RefundPayload = { orderId: string; number: number; name?: string; amount_cents: number; fully: boolean; siteUrl?: string; items?: OrderLine[]; total_cents?: number; date?: string; help?: string };
+export type RefundPayload = { orderId: string; number: number; name?: string; amount_cents: number; fully: boolean; siteUrl?: string; items?: OrderLine[]; total_cents?: number; date?: string; help?: string;
+  /** The business's own copy, not the customer's receipt. */
+  staff?: boolean };
 export type AdminOrderPayload = { orderId: string; number: number; total_cents: number; state?: string; items: OrderLine[]; siteUrl?: string };
 export type LowStockPayload = { name: string; sku: string; stock: number; threshold: number; state: "low" | "out"; siteUrl?: string };
 export type ReviewPayload = { what: string; number?: number; orderId?: string; siteUrl?: string };
@@ -56,7 +58,7 @@ const FOOTER = '<p style="font-size:12px;color:#5f554b;margin:16px 0 0">';
 /** Every email to a customer ends with a thank you; staff emails do not. */
 export function renderEmail(kind: EmailKind, payload: unknown): Rendered {
   const r = render(kind, payload);
-  if (kind.startsWith("admin_")) return r;
+  if (kind.startsWith("admin_") || (payload as { staff?: boolean }).staff) return r;
   return { ...r, text: `${r.text}\n${THANKS}\n`, html: r.html.replace(`</div>${FOOTER}`, `<p style="font-size:15px;margin:20px 0 0"><strong>${THANKS}</strong></p></div>${FOOTER}`) };
 }
 
@@ -92,6 +94,11 @@ function render(kind: EmailKind, payload: unknown): Rendered {
     case "refund_issued": {
       const p = payload as RefundPayload;
       const kind = p.fully ? "full" : "partial";
+      if (p.staff) {
+        const url = at(p.siteUrl, `/admin/orders/${p.orderId}`);
+        const line = `A ${kind} refund of ${formatUsd(p.amount_cents)} was issued on order #${p.number}. The customer has been emailed a receipt.`;
+        return { subject: `Refund issued on order #${p.number}: ${formatUsd(p.amount_cents)}`, text: `${line}${url ? `\n${url}` : ""}\n`, html: shell(p.siteUrl, `Refund on order #${p.number}`, `<p>${esc(line)}</p>${link(url, "Open the order")}`) };
+      }
       const facts = [`Order: #${p.number}`, p.date ? `Refund date: ${p.date}` : "", p.total_cents === undefined ? "" : `Order total: ${formatUsd(p.total_cents)}`, `Refunded: ${formatUsd(p.amount_cents)}`].filter(Boolean);
       return {
         subject: `Refund receipt for order #${p.number}`,

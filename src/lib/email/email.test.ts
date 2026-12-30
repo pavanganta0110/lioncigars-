@@ -109,6 +109,12 @@ describe("templates", () => {
     }
     expect(renderEmail("admin_test", { sentBy: "a@b.co" }).html).not.toContain("shopping with us");
   });
+  it("the business's refund copy is a short alert, not a customer receipt", () => {
+    const r = renderEmail("refund_issued", { orderId: "abc", number: 7, amount_cents: 3626, fully: true, staff: true, siteUrl: "https://shop.example.com" });
+    expect(r.subject).toBe("Refund issued on order #7: $36.26");
+    expect(r.text).toContain("https://shop.example.com/admin/orders/abc");
+    expect(r.html).not.toContain("shopping with us");
+  });
   it("refund, admin and low-stock emails say what happened", () => {
     expect(renderEmail("refund_issued", { orderId: "x", number: 7, amount_cents: 500, fully: false }).text).toContain("partial refund of $5.00");
     expect(renderEmail("admin_low_stock", { name: "Plug", sku: "P1", stock: 0, threshold: 5, state: "out" }).subject).toBe("OUT OF STOCK: Plug");
