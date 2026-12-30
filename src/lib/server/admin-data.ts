@@ -39,3 +39,11 @@ export async function loadStockRows(): Promise<StockRow[]> {
 }
 
 export async function loadStockAlerts() { return stockAlerts(await loadStockRows()); }
+
+/** Completed refunds of the last N days, for the sales cards. */
+export async function loadRefunds(sinceDays = 30): Promise<{ amount_cents: number; created_at: string }[]> {
+  const { data, error } = await serviceClient().from("refunds").select("amount_cents, created_at").eq("status", "completed")
+    .gte("created_at", new Date(Date.now() - sinceDays * 86400_000).toISOString()).limit(5000);
+  if (error) throw error;
+  return data ?? [];
+}

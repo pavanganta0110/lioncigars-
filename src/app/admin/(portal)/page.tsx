@@ -2,7 +2,7 @@ import Link from "next/link";
 import { formatUsd } from "@/lib/domain/money";
 import { formatWaiting, packQueue, summarizeOps } from "@/lib/domain/operations";
 import { can } from "@/lib/domain/permissions";
-import { loadOrders, loadSalesLines, loadStockAlerts } from "@/lib/server/admin-data";
+import { loadOrders, loadRefunds, loadSalesLines, loadStockAlerts } from "@/lib/server/admin-data";
 import { parsePeriod, taxReportFor } from "@/lib/server/report-data";
 import { outstandingTax } from "@/lib/server/remittance-data";
 import { StateTaxPanel } from "./StateTaxPanel";
@@ -24,10 +24,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const canReports = can(staff.role, "view_reports");
   const canRoyalties = can(staff.role, "view_royalties");
   const month = parsePeriod(undefined, undefined);
-  const [orders, blocked, refunds, lines, alerts, royalties, stateReport, owedByState] = await Promise.all([
+  const [orders, blocked, refunds, monthRefunds, lines, alerts, royalties, stateReport, owedByState] = await Promise.all([
     loadOrders({ sinceDays: 120 }),
     db.from("audit_log").select("id, at, detail").eq("action", "checkout.blocked").in("detail->>code", ["age_not_verified", "shipping_ineligible"]).gte("at", new Date(now.getTime() - 7 * 86400_000).toISOString()).order("at", { ascending: false }).limit(10),
-    db.from("refunds").select("id, amount_cents, created_at, order_id").eq("status", "completed").order("created_at", { ascending: false }).limit(5),
+    db.from("refunds").select("id, amount_cents, created_at, order_id, orders(number)").eq("status", "completed").order("created_at", { ascending: false }).limit(5),
+    canReports ? loadRefunds(30) : Promise.resolve([]),
     canReports ? loadSalesLines(30) : Promise.resolve([]),
     loadStockAlerts(),
     canRoyalties ? loadRoyalties(month.from, month.to).then((r) => r.rows, () => null) : Promise.resolve(undefined),
@@ -45,7 +46,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {denied && <p className="adm-alert" role="alert">Your role does not allow that.</p>}
 
       {canReports
-        ? <><h2>Sales</h2><SalesPanel orders={orders} lines={lines} alerts={alerts} now={now} /></>
+        ? <><h2>Sales</h2><SalesPanel orders={orders} lines={lines} refunds={monthRefunds} alerts={alerts} now={now} /></>
         : alerts.length > 0 && <><h2>Inventory alerts</h2><StockAlerts alerts={alerts} /></>}
 
       {stateReport && <><h2>Sales and estimated tax by state</h2><StateTaxPanel report={stateReport} outstanding={owedByState} label={`Month to date (${month.from.toISOString().slice(0, 10)} onward).`} /></>}
@@ -103,8 +104,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <h2>Recent refunds</h2>
       {(refunds.data ?? []).length === 0 ? <p>No refunds.</p> : (
-        <div className="adm-table-wrap" tabIndex={0}><table className="adm-table"><thead><tr><th>When</th><th>Amount</th></tr></thead><tbody>
-          {(refunds.data ?? []).map((r) => <tr key={r.id}><td>{new Date(r.created_at).toLocaleString()}</td><td>{formatUsd(r.amount_cents)}</td></tr>)}
+        <div className="adm-table-wrap" tabIndex={0}><table className="adm-table"><thead><tr><th>When</th><th>Order</th><th>Amount</th></tr></thead><tbody>
+          {(refunds.data ?? []).map((r) => <tr key={r.id}><td>{new Date(r.created_at).toLocaleString()}</td><td><Link href={`/admin/orders/${r.order_id}`}>#{(r.orders as unknown as { number: number } | null)?.number}</Link></td><td>{formatUsd(r.amount_cents)}</td></tr>)}
         </tbody></table></div>
       )}
     </>

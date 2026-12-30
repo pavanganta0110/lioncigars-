@@ -1,13 +1,14 @@
 import Link from "next/link";
 import { formatUsd } from "@/lib/domain/money";
 import type { StockAlert } from "@/lib/domain/inventory";
-import { dailySeries, summarizeSales, topProducts, type SalesLine, type SalesOrder } from "@/lib/domain/sales";
+import { dailySeries, summarizeRefunds, summarizeSales, topProducts, type SalesLine, type SalesOrder } from "@/lib/domain/sales";
 
 const shortDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 
-/** "What is selling": revenue windows, a 14-day chart, best sellers and low-stock alerts. Gross paid sales. */
-export function SalesPanel({ orders, lines, alerts, now, days = 14 }: { orders: SalesOrder[]; lines: SalesLine[]; alerts: StockAlert[]; now: Date; days?: number }) {
+/** "What is selling": revenue windows, refunds and net, a 14-day chart, best sellers and low-stock alerts. */
+export function SalesPanel({ orders, lines, refunds, alerts, now, days = 14 }: { orders: SalesOrder[]; lines: SalesLine[]; refunds: { amount_cents: number; created_at: string }[]; alerts: StockAlert[]; now: Date; days?: number }) {
   const s = summarizeSales(orders, now);
+  const back = summarizeRefunds(refunds, now, 30);
   const series = dailySeries(orders, now, days);
   const top = topProducts(lines, now, 30, 5);
   const max = Math.max(1, ...series.map((d) => d.cents));
@@ -16,9 +17,11 @@ export function SalesPanel({ orders, lines, alerts, now, days = 14 }: { orders: 
     <>
       <div className="adm-kpis">
         <div className="adm-kpi"><span>Sales today</span><strong>{formatUsd(s.today.cents)}</strong><small>{s.today.orders} {s.today.orders === 1 ? "order" : "orders"}</small></div>
-        <div className="adm-kpi"><span>Last 7 days</span><strong>{formatUsd(s.days7.cents)}</strong><small>{s.days7.orders} orders</small></div>
-        <div className="adm-kpi"><span>Last 30 days</span><strong>{formatUsd(s.days30.cents)}</strong><small>{s.days30.orders} orders</small></div>
+        <div className="adm-kpi"><span>Last 7 days</span><strong>{formatUsd(s.days7.cents)}</strong><small>{s.days7.orders} {s.days7.orders === 1 ? "order" : "orders"}</small></div>
+        <div className="adm-kpi"><span>Last 30 days</span><strong>{formatUsd(s.days30.cents)}</strong><small>{s.days30.orders} {s.days30.orders === 1 ? "order" : "orders"}</small></div>
         <div className="adm-kpi"><span>Average order</span><strong>{formatUsd(s.avgOrderCents)}</strong><small>last 30 days</small></div>
+        <div className="adm-kpi"><span>Refunded</span><strong>{formatUsd(back.cents)}</strong><small>{back.count} {back.count === 1 ? "refund" : "refunds"}, last 30 days</small></div>
+        <div className="adm-kpi"><span>Net sales</span><strong>{formatUsd(s.days30.cents - back.cents)}</strong><small>after refunds, last 30 days</small></div>
       </div>
       <div className="adm-split">
         <section className="adm-panel" aria-labelledby="sales-chart">
