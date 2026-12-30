@@ -18,6 +18,9 @@ describe("email outbox", () => {
     expect((await db.query<{ to_email: string }>("select to_email from email_outbox")).rows).toEqual([{ to_email: "buyer@example.com" }]);
     expect(await enqueue("order_confirmation:o2")).not.toBeNull();
   });
+  it("accepts the delivered email", async () => {
+    expect(await enqueue("order_delivered:o1", "a@b.co", "order_delivered")).not.toBeNull();
+  });
   it("claims due emails once; a claimed email cannot be claimed again", async () => {
     await enqueue("k1"); await enqueue("k2");
     const first = await claim();
