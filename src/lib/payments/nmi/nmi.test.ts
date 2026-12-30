@@ -79,6 +79,14 @@ describe("nmi payments", () => {
       expect(r.ok ? "" : r.message).not.toMatch(/Authentication|DECLINE|does not exist/);
     }
   });
+  it("sends the buyer's phone and address with the charge", async () => {
+    const http = fake(approved("555"));
+    await provider(http).authorize({ amountCents: 100, token: TOKEN, idempotencyKey: "p", billing: { name: "Jane Q Doe", email: "j@example.com", phone: "8165550100", line1: "1 Main St", line2: "", city: "Kansas City", state: "MO", country: "US" } });
+    const b = http.calls[0].body;
+    expect(Object.fromEntries(["first_name", "last_name", "phone", "email", "address1", "city", "state", "country"].map((k) => [k, b.get(k)])))
+      .toEqual({ first_name: "Jane", last_name: "Q Doe", phone: "8165550100", email: "j@example.com", address1: "1 Main St", city: "Kansas City", state: "MO", country: "US" });
+    expect(b.has("address2")).toBe(false);
+  });
   it("keeps a scrubbed processor reason for staff", async () => {
     const text = encodeURIComponent("Authentication Failed REFID:123456789 key Q1w2E3r4T5y6U7i8 card 4111111111111111");
     const r = await provider(fake(`response=3&responsetext=${text}&response_code=300`)).authorize({ amountCents: 100, token: TOKEN, idempotencyKey: "p" });
