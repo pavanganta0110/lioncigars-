@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { slugify, stockAlerts, stockState } from "./inventory";
-import { dailySeries, summarizeSales, topProducts, type SalesLine, type SalesOrder } from "./sales";
+import { dailySeries, summarizeRefunds, summarizeSales, topProducts, type SalesLine, type SalesOrder } from "./sales";
 import { calculateTax, formatBps, parsePercentToBps, ADMIN_OVERRIDE, type TaxRateRow } from "./tax";
 
 const now = new Date("2026-10-08T18:00:00Z");
@@ -79,5 +79,13 @@ describe("form error messages", () => {
     expect(describeInvalid([{ path: ["sku"] }, { path: ["price"] }, { path: ["price"] }])).toContain("SKU must be");
     expect(describeInvalid([{ path: ["price"] }])).toContain("Price");
     expect(describeInvalid([])).toBe("");
+  });
+});
+
+describe("refund totals", () => {
+  it("adds up only the refunds inside the window", () => {
+    const now = new Date("2026-12-30T12:00:00Z");
+    expect(summarizeRefunds([{ amount_cents: 3626, created_at: "2026-12-30T04:00:00Z" }, { amount_cents: 999, created_at: "2026-10-01T00:00:00Z" }], now)).toEqual({ cents: 3626, count: 1 });
+    expect(summarizeRefunds([], now)).toEqual({ cents: 0, count: 0 });
   });
 });

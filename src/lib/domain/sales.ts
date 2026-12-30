@@ -50,3 +50,10 @@ export function topProducts(lines: SalesLine[], now: Date, days = 30, limit = 5)
   }
   return [...by.values()].sort((a, b) => b.units - a.units || b.cents - a.cents || a.name.localeCompare(b.name)).slice(0, limit);
 }
+
+/** Completed refunds issued in the last N days. Sales figures are gross, so this is shown beside them. */
+export function summarizeRefunds(refunds: { amount_cents: number; created_at: string }[], now: Date, days = 30): { cents: number; count: number } {
+  const from = now.getTime() - days * 86400_000;
+  const recent = refunds.filter((r) => new Date(r.created_at).getTime() >= from);
+  return { cents: recent.reduce((n, r) => n + r.amount_cents, 0), count: recent.length };
+}
